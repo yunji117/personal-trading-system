@@ -1,0 +1,106 @@
+# Personal Trading System (MVP)
+
+개인 사용자를 위한 주식 매매 웹앱의 1차 MVP 보일러플레이트입니다.
+
+## MVP 범위
+
+현재 포함된 기능(기본 골격):
+- 종목 현재가 조회
+- 계좌 잔고 조회
+- 수동 매수
+- 수동 매도
+- 주문 결과 확인
+
+현재 제외된 기능:
+- 자동매매
+- AI 기능
+- 뉴스 분석
+- 고급 차트
+- 다중 사용자 기능
+
+## 기술 스택
+
+- Frontend: Next.js + TypeScript
+- Backend: FastAPI (Python)
+- Database: PostgreSQL (연결 준비만 포함, 실제 연동은 다음 단계)
+
+## 프로젝트 구조
+
+```text
+.
+├── backend
+│   ├── .env.example
+│   ├── requirements.txt
+│   └── app
+│       ├── __init__.py
+│       ├── config.py
+│       ├── main.py
+│       └── schemas.py
+├── frontend
+│   ├── .env.local.example
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── next.config.ts
+│   ├── next-env.d.ts
+│   ├── .eslintrc.json
+│   └── app
+│       ├── globals.css
+│       ├── layout.tsx
+│       └── page.tsx
+├── .gitignore
+└── README.md
+```
+
+## 실행 방법
+
+### 1) Backend 실행
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+서버 확인:
+- `http://localhost:8000/health`
+- `http://localhost:8000/docs`
+
+### 2) Frontend 실행
+
+새 터미널에서:
+
+```bash
+cd frontend
+npm install
+cp .env.local.example .env.local
+npm run dev
+```
+
+웹 접속:
+- `http://localhost:3000`
+
+## 환경 변수
+
+### backend/.env
+
+```env
+APP_NAME=Personal Trading API
+APP_ENV=development
+API_V1_PREFIX=/api/v1
+CORS_ORIGINS=http://localhost:3000
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/personal_trading
+```
+
+### frontend/.env.local
+
+```env
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+```
+
+## 참고
+
+- 현재 Backend는 MVP 개발을 빠르게 시작하기 위해 메모리 기반 Mock 데이터로 동작합니다.
+- PostgreSQL은 `.env`에 연결 문자열만 준비되어 있으며, 실제 DB 연동/마이그레이션은 다음 단계에서 추가하면 됩니다.
