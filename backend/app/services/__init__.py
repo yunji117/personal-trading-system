@@ -3,6 +3,7 @@ from .provider import (
     get_kis_account_api_client,
     get_kis_auth_client,
     get_kis_client,
+    get_kis_order_api_client,
     get_kis_stock_api_client,
     get_kis_token_manager,
     get_order_service,
@@ -17,5 +18,6 @@ __all__ = [
     "get_kis_auth_client",
     "get_kis_token_manager",
     "get_kis_client",
+    "get_kis_order_api_client",
     "get_kis_stock_api_client",
 ]

@@ -12,6 +12,8 @@ def place_order(payload: OrderCreateRequest) -> OrderCreateResponse:
         return get_order_service().place_order(payload)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
     except NotImplementedError as exc:
         raise HTTPException(status_code=501, detail=str(exc)) from None
 
@@ -20,5 +22,9 @@ def place_order(payload: OrderCreateRequest) -> OrderCreateResponse:
 def get_order_history() -> OrderHistoryResponse:
     try:
         return get_order_service().get_order_history()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
     except NotImplementedError as exc:
         raise HTTPException(status_code=501, detail=str(exc)) from None

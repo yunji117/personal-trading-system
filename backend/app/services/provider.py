@@ -3,6 +3,7 @@ from functools import lru_cache
 from ..clients.kis_account_client import KoreaInvestmentAccountApiClient
 from ..clients.kis_auth_client import KoreaInvestmentAuthClient
 from ..clients.kis_client import KoreaInvestmentApiClient
+from ..clients.kis_order_client import KoreaInvestmentOrderApiClient
 from ..clients.kis_stock_client import KoreaInvestmentStockApiClient
 from ..config import settings
 from .account.mock_service import MockAccountService
@@ -10,6 +11,7 @@ from .account.real_service import RealAccountService
 from .auth.token_manager import KISTokenManager
 from .interfaces import AccountService, OrderService, StockService
 from .order.mock_service import MockOrderService
+from .order.real_service import RealOrderService
 from .stock.mock_service import MockStockService
 from .stock.real_service import RealStockService
 
@@ -50,6 +52,11 @@ def get_kis_account_api_client() -> KoreaInvestmentAccountApiClient:
 
 
 @lru_cache
+def get_kis_order_api_client() -> KoreaInvestmentOrderApiClient:
+    return KoreaInvestmentOrderApiClient(kis_client=get_kis_client())
+
+
+@lru_cache
 def get_stock_service() -> StockService:
     if settings.use_mock:
         return MockStockService()
@@ -67,6 +74,7 @@ def get_account_service() -> AccountService:
 
 @lru_cache
 def get_order_service() -> OrderService:
-    # Phase plan: order real integration is not implemented yet.
-    # Keep order on mock service even when USE_MOCK=false.
-    return MockOrderService()
+    if settings.use_mock:
+        return MockOrderService()
+
+    return RealOrderService(get_kis_order_api_client())
