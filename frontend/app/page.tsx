@@ -32,9 +32,17 @@ export default function HomePage() {
         `${API_BASE_URL}/api/stock/price?symbol=${encodeURIComponent(normalizedSymbol)}`,
       );
 
-      const data = (await response.json()) as StockPriceResponse | { detail?: string };
+      const data: unknown = await response.json();
       if (!response.ok) {
-        throw new Error(data.detail ?? "가격 조회 중 오류가 발생했습니다.");
+        const detail =
+          typeof data === "object" &&
+          data !== null &&
+          "detail" in data &&
+          typeof (data as { detail?: unknown }).detail === "string"
+            ? (data as { detail: string }).detail
+            : "가격 조회 중 오류가 발생했습니다.";
+
+        throw new Error(detail);
       }
 
       setResult(data as StockPriceResponse);
