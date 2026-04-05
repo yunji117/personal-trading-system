@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .routers.account import router as account_router
+from .routers.order import router as order_router
 from .routers.stock import router as stock_router
 from .schemas import BalanceResponse, OrderRequest, OrderResponse, PriceResponse
 
@@ -23,6 +24,7 @@ app.add_middleware(
 )
 
 app.include_router(account_router)
+app.include_router(order_router)
 app.include_router(stock_router)
 
 MOCK_PRICES: dict[str, float] = {

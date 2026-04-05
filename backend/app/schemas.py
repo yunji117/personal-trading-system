@@ -56,3 +56,18 @@ class OrderResponse(BaseModel):
     status: Literal["filled", "rejected"]
     reason: Optional[str] = None
     created_at: datetime
+
+
+class OrderHistoryItemResponse(BaseModel):
+    order_id: str
+    symbol: str
+    order_type: Literal["BUY", "SELL"]
+    quantity: int
+    price: float
+    status: Literal["SUCCESS", "FAILED"]
+    message: str
+    created_at: datetime
+
+
+class OrderHistoryResponse(BaseModel):
+    orders: list[OrderHistoryItemResponse]
