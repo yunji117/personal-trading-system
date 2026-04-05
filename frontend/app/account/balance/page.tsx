@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import DashboardShell from "../../components/DashboardShell";
 import HoldingsTable from "./components/HoldingsTable";
 import SummaryCard from "./components/SummaryCard";
 import { AccountBalanceResponse } from "./types";
@@ -23,8 +23,8 @@ export default function AccountBalancePage() {
       if (!response.ok) {
         let message = "잔고 조회 중 오류가 발생했습니다.";
         try {
-          const errorBody = (await response.json()) as { detail?: string };
-          message = errorBody.detail ?? message;
+          const errorBody = (await response.json()) as { detail?: string; message?: string };
+          message = errorBody.detail ?? errorBody.message ?? message;
         } catch {
           // Keep default message when body is not JSON.
         }
@@ -46,19 +46,24 @@ export default function AccountBalancePage() {
   }, []);
 
   return (
-    <main className="container">
-      <h1>계좌 잔고 대시보드</h1>
-      <p className="muted">
-        개인용 계좌 현황입니다. <Link href="/">현재가 조회 페이지로 이동</Link>
-      </p>
+    <DashboardShell
+      title="계좌 잔고"
+      description="총 자산, 보유 현금, 보유 종목을 확인하는 화면입니다."
+      actions={
+        <button type="button" onClick={loadBalance} disabled={loading}>
+          {loading ? "불러오는 중..." : "새로고침"}
+        </button>
+      }
+    >
+      {loading ? <p className="muted">잔고 데이터를 불러오는 중입니다...</p> : null}
+      {error ? <p className="error">{error}</p> : null}
 
-      {loading && <p className="muted">로딩 중...</p>}
-      {error && <p className="error">{error}</p>}
-
-      {!loading && data && (
+      {!loading && data ? (
         <>
-          <section>
-            <h2>요약</h2>
+          <section className="panel">
+            <div className="panel-header">
+              <h2 className="panel-title">요약</h2>
+            </div>
             <div className="summary-grid">
               <SummaryCard title="총 자산" value={data.total_asset} />
               <SummaryCard title="보유 현금" value={data.cash} />
@@ -66,17 +71,14 @@ export default function AccountBalancePage() {
             </div>
           </section>
 
-          <section>
-            <div className="section-header">
-              <h2>보유 종목</h2>
-              <button type="button" onClick={loadBalance} disabled={loading}>
-                새로고침
-              </button>
+          <section className="panel">
+            <div className="panel-header">
+              <h2 className="panel-title">보유 종목</h2>
             </div>
             <HoldingsTable holdings={data.holdings} />
           </section>
         </>
-      )}
-    </main>
+      ) : null}
+    </DashboardShell>
   );
 }

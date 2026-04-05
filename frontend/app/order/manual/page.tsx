@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
+
+import DashboardShell from "../../components/DashboardShell";
 
 type OrderType = "BUY" | "SELL";
 
@@ -103,27 +104,23 @@ export default function ManualOrderPage() {
   };
 
   return (
-    <main className="container">
-      <h1>수동 매수/매도 주문</h1>
-      <p className="muted">
-        개인용 주문 화면입니다. <Link href="/">현재가 조회</Link> /{" "}
-        <Link href="/account/balance">계좌 잔고</Link>
-      </p>
-
-      <section>
-        <h2>주문 입력</h2>
-        <form onSubmit={handleSubmit} className="grid">
-          <div>
+    <DashboardShell title="수동 주문" description="매수/매도 주문을 직접 실행합니다.">
+      <section className="panel">
+        <div className="panel-header">
+          <h2 className="panel-title">주문 입력</h2>
+        </div>
+        <form onSubmit={handleSubmit} className="order-form-grid">
+          <div className="field">
             <label htmlFor="symbol">종목 코드</label>
             <input
               id="symbol"
               value={symbol}
               onChange={(event) => setSymbol(event.target.value)}
-              placeholder="예: 005930, AAPL, TSLA"
+              placeholder="예: 005930"
             />
           </div>
 
-          <div>
+          <div className="field">
             <label htmlFor="orderType">주문 타입</label>
             <select
               id="orderType"
@@ -135,7 +132,7 @@ export default function ManualOrderPage() {
             </select>
           </div>
 
-          <div>
+          <div className="field">
             <label htmlFor="quantity">수량</label>
             <input
               id="quantity"
@@ -144,17 +141,17 @@ export default function ManualOrderPage() {
               step={1}
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
-              placeholder="예: 10"
+              placeholder="예: 3"
             />
           </div>
 
-          <div>
+          <div className="field">
             <label htmlFor="price">가격</label>
             <input
               id="price"
               type="number"
-              min={0.01}
-              step={0.01}
+              min={1}
+              step={1}
               value={price}
               onChange={(event) => setPrice(event.target.value)}
               placeholder="예: 72000"
@@ -162,22 +159,20 @@ export default function ManualOrderPage() {
           </div>
 
           <button type="submit" disabled={loading}>
-            {loading ? "주문 처리 중..." : "주문"}
+            {loading ? "주문 처리 중..." : "주문 실행"}
           </button>
         </form>
 
-        {loading && <p className="muted">로딩 중...</p>}
-
-        <h3>주문 결과</h3>
-        {result ? (
-          <pre>{JSON.stringify(result, null, 2)}</pre>
-        ) : (
-          <p className="muted">주문 결과가 없습니다.</p>
-        )}
-
-        <h3>에러 메시지</h3>
-        {error ? <p className="error">{error}</p> : <p className="muted">에러가 없습니다.</p>}
+        {loading ? <p className="muted">주문 처리 중입니다...</p> : null}
+        {error ? <p className="error">{error}</p> : null}
       </section>
-    </main>
+
+      <section className="panel">
+        <div className="panel-header">
+          <h2 className="panel-title">주문 결과</h2>
+        </div>
+        {result ? <pre>{JSON.stringify(result, null, 2)}</pre> : <p className="muted">주문 결과가 없습니다.</p>}
+      </section>
+    </DashboardShell>
   );
 }

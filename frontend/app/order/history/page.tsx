@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import DashboardShell from "../../components/DashboardShell";
 import OrderHistoryTable from "./components/OrderHistoryTable";
 import { OrderHistoryResponse } from "./types";
 
@@ -54,27 +54,26 @@ export default function OrderHistoryPage() {
   }, []);
 
   return (
-    <main className="container">
-      <h1>주문 내역</h1>
-      <p className="muted">
-        개인용 주문 히스토리 화면입니다. <Link href="/order/manual">수동 주문</Link> /{" "}
-        <Link href="/account/balance">계좌 잔고</Link>
-      </p>
+    <DashboardShell
+      title="주문 내역"
+      description="최근 주문 실행 결과를 확인하세요."
+      actions={
+        <button type="button" onClick={loadOrderHistory} disabled={loading}>
+          {loading ? "불러오는 중..." : "새로고침"}
+        </button>
+      }
+    >
+      {loading ? <p className="muted">주문 내역을 불러오는 중입니다...</p> : null}
+      {error ? <p className="error">{error}</p> : null}
 
-      {loading && <p className="muted">로딩 중...</p>}
-      {error && <p className="error">{error}</p>}
-
-      {!loading && !error && (
-        <section>
-          <div className="section-header">
-            <h2>주문 내역 목록</h2>
-            <button type="button" onClick={loadOrderHistory} disabled={loading}>
-              새로고침
-            </button>
+      {!loading && !error ? (
+        <section className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title">주문 목록</h2>
           </div>
           <OrderHistoryTable orders={orders} />
         </section>
-      )}
-    </main>
+      ) : null}
+    </DashboardShell>
   );
 }
