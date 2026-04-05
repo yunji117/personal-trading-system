@@ -11,6 +11,11 @@ class PriceResponse(BaseModel):
     as_of: datetime
 
 
+class StockPriceResponse(BaseModel):
+    symbol: str
+    price: int
+
+
 class BalanceResponse(BaseModel):
     cash: float
     holdings: dict[str, int]
