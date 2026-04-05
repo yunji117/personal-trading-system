@@ -1,10 +1,14 @@
+from __future__ import annotations
+
 from datetime import UTC, datetime
+from typing import Optional
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
+from .routers.account import router as account_router
 from .routers.stock import router as stock_router
 from .schemas import BalanceResponse, OrderRequest, OrderResponse, PriceResponse
 
@@ -18,6 +22,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(account_router)
 app.include_router(stock_router)
 
 MOCK_PRICES: dict[str, float] = {
@@ -84,7 +89,7 @@ def create_order(side: str, payload: OrderRequest) -> OrderResponse:
     cash = float(account_state["cash"])
 
     status = "filled"
-    reason: str | None = None
+    reason: Optional[str] = None
 
     if side == "buy":
         total_cost = payload.quantity * order_price
