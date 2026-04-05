@@ -33,9 +33,20 @@
 │   ├── requirements.txt
 │   └── app
 │       ├── __init__.py
+│       ├── clients
+│       │   └── kis_client.py
 │       ├── config.py
 │       ├── main.py
-│       └── schemas.py
+│       ├── routers
+│       │   ├── account.py
+│       │   ├── order.py
+│       │   └── stock.py
+│       ├── schemas.py
+│       └── services
+│           ├── provider.py
+│           ├── account
+│           ├── order
+│           └── stock
 ├── frontend
 │   ├── .env.local.example
 │   ├── package.json
@@ -89,8 +100,12 @@ npm run dev
 ```env
 APP_NAME=Personal Trading API
 APP_ENV=development
-API_V1_PREFIX=/api/v1
 CORS_ORIGINS=http://localhost:3000
+USE_MOCK=true
+API_BASE_URL=https://openapi.koreainvestment.com:9443
+APP_KEY=your_app_key
+APP_SECRET=your_app_secret
+ACCOUNT_NO=12345678-01
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/personal_trading
 ```
 

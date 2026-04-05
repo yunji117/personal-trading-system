@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from ..schemas import StockPriceResponse
-from ..services.stock_service import get_mock_stock_price
+from ..services.provider import get_stock_service
 
 router = APIRouter(prefix="/api/stock", tags=["stock"])
 
@@ -11,11 +11,11 @@ def get_stock_price(symbol: str = Query(..., min_length=1, description="Stock sy
     normalized_symbol = symbol.strip().upper()
 
     try:
-        price = get_mock_stock_price(normalized_symbol)
-    except ValueError:
+        return get_stock_service().get_price(normalized_symbol)
+    except ValueError as exc:
         raise HTTPException(
             status_code=404,
-            detail=f"Symbol '{symbol}' not found in mock data.",
+            detail=str(exc),
         ) from None
-
-    return StockPriceResponse(symbol=normalized_symbol, price=price)
+    except NotImplementedError as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from None

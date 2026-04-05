@@ -1,20 +1,47 @@
 from functools import lru_cache
+from typing import Optional
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     app_name: str = "Personal Trading API"
     app_env: str = "development"
-    api_v1_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:3000"
+    use_mock: bool = True
+    api_base_url: str = "https://openapi.koreainvestment.com:9443"
+    app_key: Optional[str] = None
+    app_secret: Optional[str] = None
+    account_no: Optional[str] = None
     database_url: str = "postgresql://postgres:postgres@localhost:5432/personal_trading"
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @model_validator(mode="after")
+    def validate_real_mode_required_fields(self) -> "Settings":
+        if self.use_mock:
+            return self
+
+        missing_fields: list[str] = []
+        if not self.app_key:
+            missing_fields.append("APP_KEY")
+        if not self.app_secret:
+            missing_fields.append("APP_SECRET")
+        if not self.account_no:
+            missing_fields.append("ACCOUNT_NO")
+        if not self.api_base_url:
+            missing_fields.append("API_BASE_URL")
+
+        if missing_fields:
+            missing = ", ".join(missing_fields)
+            raise ValueError(f"USE_MOCK=false requires the following env values: {missing}")
+
+        return self
 
 
 @lru_cache

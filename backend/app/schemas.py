@@ -1,17 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field
-
-
-class PriceResponse(BaseModel):
-    symbol: str
-    price: float
-    currency: str = "USD"
-    as_of: datetime
-
 
 class StockPriceResponse(BaseModel):
     symbol: str
@@ -33,28 +25,21 @@ class AccountBalanceResponse(BaseModel):
     profit_loss: float
     holdings: list[AccountHoldingResponse]
 
-
-class BalanceResponse(BaseModel):
-    cash: float
-    holdings: dict[str, int]
-    total_asset_value: float
-    currency: str = "USD"
-
-
-class OrderRequest(BaseModel):
+class OrderCreateRequest(BaseModel):
     symbol: str = Field(min_length=1, max_length=10)
+    order_type: Literal["BUY", "SELL"]
     quantity: int = Field(gt=0)
-    price: Optional[float] = Field(default=None, gt=0)
+    price: float = Field(gt=0)
 
 
-class OrderResponse(BaseModel):
+class OrderCreateResponse(BaseModel):
     order_id: str
-    side: Literal["buy", "sell"]
     symbol: str
+    order_type: Literal["BUY", "SELL"]
     quantity: int
     price: float
-    status: Literal["filled", "rejected"]
-    reason: Optional[str] = None
+    status: Literal["SUCCESS", "FAILED"]
+    message: str
     created_at: datetime
 
 

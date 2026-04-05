@@ -1,11 +1,24 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
-from ..schemas import OrderHistoryResponse
-from ..services.order_service import get_mock_order_history
+from ..schemas import OrderCreateRequest, OrderCreateResponse, OrderHistoryResponse
+from ..services.provider import get_order_service
 
 router = APIRouter(prefix="/api/order", tags=["order"])
 
 
+@router.post("", response_model=OrderCreateResponse)
+def place_order(payload: OrderCreateRequest) -> OrderCreateResponse:
+    try:
+        return get_order_service().place_order(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except NotImplementedError as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from None
+
+
 @router.get("/history", response_model=OrderHistoryResponse)
 def get_order_history() -> OrderHistoryResponse:
-    return get_mock_order_history()
+    try:
+        return get_order_service().get_order_history()
+    except NotImplementedError as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from None
