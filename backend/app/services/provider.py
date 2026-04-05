@@ -1,10 +1,12 @@
 from functools import lru_cache
 
+from ..clients.kis_account_client import KoreaInvestmentAccountApiClient
 from ..clients.kis_auth_client import KoreaInvestmentAuthClient
 from ..clients.kis_client import KoreaInvestmentApiClient
 from ..clients.kis_stock_client import KoreaInvestmentStockApiClient
 from ..config import settings
 from .account.mock_service import MockAccountService
+from .account.real_service import RealAccountService
 from .auth.token_manager import KISTokenManager
 from .interfaces import AccountService, OrderService, StockService
 from .order.mock_service import MockOrderService
@@ -43,6 +45,11 @@ def get_kis_stock_api_client() -> KoreaInvestmentStockApiClient:
 
 
 @lru_cache
+def get_kis_account_api_client() -> KoreaInvestmentAccountApiClient:
+    return KoreaInvestmentAccountApiClient(kis_client=get_kis_client())
+
+
+@lru_cache
 def get_stock_service() -> StockService:
     if settings.use_mock:
         return MockStockService()
@@ -52,9 +59,10 @@ def get_stock_service() -> StockService:
 
 @lru_cache
 def get_account_service() -> AccountService:
-    # Phase plan: account real integration is not implemented yet.
-    # Keep account on mock service even when USE_MOCK=false.
-    return MockAccountService()
+    if settings.use_mock:
+        return MockAccountService()
+
+    return RealAccountService(get_kis_account_api_client())
 
 
 @lru_cache

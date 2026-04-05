@@ -1,30 +1,39 @@
-from ...clients.kis_client import KoreaInvestmentApiClient
+from ...clients.kis_account_client import (
+    KISAccountApiConfigError,
+    KISAccountApiError,
+    KoreaInvestmentAccountApiClient,
+)
 from ...schemas import AccountBalanceResponse, AccountHoldingResponse
 
 
 class RealAccountService:
-    def __init__(self, client: KoreaInvestmentApiClient):
-        self._client = client
+    def __init__(self, account_client: KoreaInvestmentAccountApiClient):
+        self._account_client = account_client
 
     def get_balance(self) -> AccountBalanceResponse:
-        raw = self._client.get_account_balance()
+        try:
+            result = self._account_client.get_account_balance()
+        except KISAccountApiConfigError as exc:
+            raise ValueError(str(exc)) from exc
+        except KISAccountApiError as exc:
+            raise RuntimeError(str(exc)) from exc
 
         holdings: list[AccountHoldingResponse] = []
-        for item in raw.get("holdings", []):
+        for item in result.holdings:
             holdings.append(
                 AccountHoldingResponse(
-                    symbol=str(item.get("symbol", "")),
-                    name=str(item.get("name", "")),
-                    quantity=int(item.get("quantity", 0)),
-                    avg_price=float(item.get("avg_price", 0)),
-                    current_price=float(item.get("current_price", 0)),
-                    profit_loss=float(item.get("profit_loss", 0)),
+                    symbol=item.symbol,
+                    name=item.name,
+                    quantity=item.quantity,
+                    avg_price=item.avg_price,
+                    current_price=item.current_price,
+                    profit_loss=item.profit_loss,
                 )
             )
 
         return AccountBalanceResponse(
-            total_asset=float(raw.get("total_asset", 0)),
-            cash=float(raw.get("cash", 0)),
-            profit_loss=float(raw.get("profit_loss", 0)),
+            total_asset=result.total_asset,
+            cash=result.cash,
+            profit_loss=result.profit_loss,
             holdings=holdings,
         )
