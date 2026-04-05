@@ -10,6 +10,22 @@ class Settings(BaseSettings):
     app_env: str = "development"
     cors_origins: str = "http://localhost:3000"
     use_mock: bool = True
+    risk_max_order_amount: float = Field(
+        default=1_000_000,
+        validation_alias=AliasChoices("RISK_MAX_ORDER_AMOUNT", "MAX_ORDER_AMOUNT"),
+    )
+    risk_daily_max_orders: int = Field(
+        default=10,
+        validation_alias=AliasChoices("RISK_DAILY_MAX_ORDERS", "MAX_DAILY_ORDERS"),
+    )
+    risk_duplicate_order_block_seconds: int = Field(
+        default=30,
+        validation_alias=AliasChoices("RISK_DUPLICATE_ORDER_BLOCK_SECONDS", "DUPLICATE_ORDER_BLOCK_SECONDS"),
+    )
+    risk_emergency_stop: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("RISK_EMERGENCY_STOP", "ORDER_EMERGENCY_STOP"),
+    )
     kis_api_base_url: str = Field(
         default="https://openapi.koreainvestment.com:9443",
         validation_alias=AliasChoices("KIS_API_BASE_URL", "API_BASE_URL"),
@@ -36,6 +52,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_real_mode_required_fields(self) -> "Settings":
+        if self.risk_max_order_amount <= 0:
+            raise ValueError("RISK_MAX_ORDER_AMOUNT must be greater than 0.")
+        if self.risk_daily_max_orders <= 0:
+            raise ValueError("RISK_DAILY_MAX_ORDERS must be greater than 0.")
+        if self.risk_duplicate_order_block_seconds < 0:
+            raise ValueError("RISK_DUPLICATE_ORDER_BLOCK_SECONDS must be 0 or greater.")
+
         if self.use_mock:
             return self
 
