@@ -34,6 +34,7 @@
 │   └── app
 │       ├── __init__.py
 │       ├── clients
+│       │   ├── kis_auth_client.py
 │       │   └── kis_client.py
 │       ├── config.py
 │       ├── main.py
@@ -44,6 +45,7 @@
 │       ├── schemas.py
 │       └── services
 │           ├── provider.py
+│           ├── auth
 │           ├── account
 │           ├── order
 │           └── stock
@@ -102,10 +104,10 @@ APP_NAME=Personal Trading API
 APP_ENV=development
 CORS_ORIGINS=http://localhost:3000
 USE_MOCK=true
-API_BASE_URL=https://openapi.koreainvestment.com:9443
-APP_KEY=your_app_key
-APP_SECRET=your_app_secret
-ACCOUNT_NO=12345678-01
+KIS_API_BASE_URL=https://openapi.koreainvestment.com:9443
+KIS_APP_KEY=your_app_key
+KIS_APP_SECRET=your_app_secret
+KIS_ACCOUNT_NO=12345678-01
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/personal_trading
 ```
 

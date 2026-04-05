@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Optional
 
-from pydantic import model_validator
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,10 +10,22 @@ class Settings(BaseSettings):
     app_env: str = "development"
     cors_origins: str = "http://localhost:3000"
     use_mock: bool = True
-    api_base_url: str = "https://openapi.koreainvestment.com:9443"
-    app_key: Optional[str] = None
-    app_secret: Optional[str] = None
-    account_no: Optional[str] = None
+    kis_api_base_url: str = Field(
+        default="https://openapi.koreainvestment.com:9443",
+        validation_alias=AliasChoices("KIS_API_BASE_URL", "API_BASE_URL"),
+    )
+    kis_app_key: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("KIS_APP_KEY", "APP_KEY"),
+    )
+    kis_app_secret: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("KIS_APP_SECRET", "APP_SECRET"),
+    )
+    kis_account_no: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("KIS_ACCOUNT_NO", "ACCOUNT_NO"),
+    )
     database_url: str = "postgresql://postgres:postgres@localhost:5432/personal_trading"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -28,14 +40,14 @@ class Settings(BaseSettings):
             return self
 
         missing_fields: list[str] = []
-        if not self.app_key:
-            missing_fields.append("APP_KEY")
-        if not self.app_secret:
-            missing_fields.append("APP_SECRET")
-        if not self.account_no:
-            missing_fields.append("ACCOUNT_NO")
-        if not self.api_base_url:
-            missing_fields.append("API_BASE_URL")
+        if not self.kis_app_key:
+            missing_fields.append("KIS_APP_KEY")
+        if not self.kis_app_secret:
+            missing_fields.append("KIS_APP_SECRET")
+        if not self.kis_account_no:
+            missing_fields.append("KIS_ACCOUNT_NO")
+        if not self.kis_api_base_url:
+            missing_fields.append("KIS_API_BASE_URL")
 
         if missing_fields:
             missing = ", ".join(missing_fields)
