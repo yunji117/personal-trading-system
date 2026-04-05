@@ -40,7 +40,7 @@
 │   ├── .env.local.example
 │   ├── package.json
 │   ├── tsconfig.json
-│   ├── next.config.ts
+│   ├── next.config.mjs
 │   ├── next-env.d.ts
 │   ├── .eslintrc.json
 │   └── app
