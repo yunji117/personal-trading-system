@@ -14,8 +14,10 @@ def get_stock_price(symbol: str = Query(..., min_length=1, description="Stock sy
         return get_stock_service().get_price(normalized_symbol)
     except ValueError as exc:
         raise HTTPException(
-            status_code=404,
+            status_code=400,
             detail=str(exc),
         ) from None
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
     except NotImplementedError as exc:
         raise HTTPException(status_code=501, detail=str(exc)) from None

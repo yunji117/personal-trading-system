@@ -1,16 +1,25 @@
-from ...clients.kis_client import KoreaInvestmentApiClient
+from ...clients.kis_stock_client import (
+    KISStockApiError,
+    KISStockApiInvalidSymbolError,
+    KoreaInvestmentStockApiClient,
+)
 from ...schemas import StockPriceResponse
 
 
 class RealStockService:
-    def __init__(self, client: KoreaInvestmentApiClient):
-        self._client = client
+    def __init__(self, stock_client: KoreaInvestmentStockApiClient):
+        self._stock_client = stock_client
 
     def get_price(self, symbol: str) -> StockPriceResponse:
         normalized_symbol = symbol.strip().upper()
-        raw = self._client.get_stock_price(normalized_symbol)
+        try:
+            result = self._stock_client.get_current_price(normalized_symbol)
+        except KISStockApiInvalidSymbolError as exc:
+            raise ValueError(str(exc)) from exc
+        except KISStockApiError as exc:
+            raise RuntimeError(str(exc)) from exc
 
         return StockPriceResponse(
-            symbol=str(raw.get("symbol", normalized_symbol)),
-            price=int(raw.get("price", 0)),
+            symbol=result.symbol,
+            price=result.price,
         )
