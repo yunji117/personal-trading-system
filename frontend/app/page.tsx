@@ -75,6 +75,18 @@ function formatNumber(value: number): string {
   return value.toLocaleString("ko-KR");
 }
 
+function getCurrencyBySymbol(symbol: string): "KRW" | "USD" {
+  return /^\d{6}$/.test(symbol) ? "KRW" : "USD";
+}
+
+function formatPriceByCurrency(symbol: string, price: number): string {
+  const currency = getCurrencyBySymbol(symbol);
+  if (currency === "USD") {
+    return `${formatNumber(price)} USD`;
+  }
+  return `${formatNumber(price)}원`;
+}
+
 function getSymbolLabel(symbol: string): string {
   if (symbol === "005930") {
     return "삼성전자";
@@ -218,7 +230,7 @@ export default function HomePage() {
               <p className="watch-symbol">{getSymbolLabel(item.symbol)}</p>
               <p className="watch-sub">{item.symbol}</p>
               <p className={item.price !== null ? "watch-price" : "watch-price watch-price-error"}>
-                {item.price !== null ? `${formatNumber(item.price)}원` : "조회 실패"}
+                {item.price !== null ? formatPriceByCurrency(item.symbol, item.price) : "조회 실패"}
               </p>
             </article>
           ))}
@@ -245,7 +257,7 @@ export default function HomePage() {
               <p>
                 <strong>{lookupResult.symbol}</strong>
               </p>
-              <p>{formatNumber(lookupResult.price)}원</p>
+              <p>{formatPriceByCurrency(lookupResult.symbol, lookupResult.price)}</p>
             </div>
           ) : (
             <p className="muted">조회 결과가 없습니다.</p>
