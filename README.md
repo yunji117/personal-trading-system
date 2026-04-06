@@ -30,6 +30,7 @@
 .
 ├── backend
 │   ├── .env.example
+│   ├── package.json
 │   ├── requirements.txt
 │   └── app
 │       ├── __init__.py
@@ -70,12 +71,10 @@
 
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+npm run start
 ```
+`npm run start`는 최초 실행 시 필요한 경우 `venv/패키지/.env`를 자동 준비합니다.
+수동으로 먼저 준비하고 싶다면 `npm run setup`을 실행하세요.
 
 서버 확인:
 - `http://localhost:8000/health`
@@ -87,10 +86,10 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ```bash
 cd frontend
-npm install
 cp .env.local.example .env.local
 npm run dev
 ```
+`npm run dev`는 `node_modules`가 없으면 의존성을 먼저 자동 설치한 뒤 실행합니다.
 
 웹 접속:
 - `http://localhost:3000`

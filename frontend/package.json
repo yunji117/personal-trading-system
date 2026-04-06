@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "if [ ! -f node_modules/next/package.json ]; then npm install; fi",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
