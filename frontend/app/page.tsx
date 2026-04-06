@@ -9,6 +9,8 @@ import { AccountBalanceResponse } from "./account/balance/types";
 import DashboardShell from "./components/DashboardShell";
 import OrderHistoryTable from "./order/history/components/OrderHistoryTable";
 import { OrderHistoryItem, OrderHistoryResponse } from "./order/history/types";
+import RealtimeRankingSection from "./stock/ranking/components/RealtimeRankingSection";
+import { RankingMarketCode, RealtimeStockRankingResponse } from "./stock/ranking/types";
 
 type StockPriceResponse = {
   symbol: string;
@@ -23,6 +25,7 @@ type WatchStockItem = {
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 const WATCH_SYMBOLS = ["005930", "AAPL", "TSLA"];
+const RANKING_REFRESH_INTERVAL_MS = 15000;
 
 function parseErrorMessage(data: unknown, fallback: string): string {
   if (typeof data === "object" && data !== null) {
@@ -71,6 +74,17 @@ async function fetchOrderHistory(): Promise<OrderHistoryItem[]> {
   return Array.isArray(result.orders) ? result.orders : [];
 }
 
+async function fetchRealtimeStockRanking(market: RankingMarketCode): Promise<RealtimeStockRankingResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/stock/ranking?market=${encodeURIComponent(market)}`);
+  const data: unknown = await response.json();
+
+  if (!response.ok) {
+    throw new Error(parseErrorMessage(data, "실시간 종목 순위를 불러오지 못했습니다."));
+  }
+
+  return data as RealtimeStockRankingResponse;
+}
+
 function formatNumber(value: number): string {
   return value.toLocaleString("ko-KR");
 }
@@ -111,6 +125,11 @@ export default function HomePage() {
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupResult, setLookupResult] = useState<StockPriceResponse | null>(null);
+  const [rankingMarket, setRankingMarket] = useState<RankingMarketCode>("KR");
+  const [rankingItems, setRankingItems] = useState<RealtimeStockRankingResponse["items"]>([]);
+  const [rankingLoading, setRankingLoading] = useState(true);
+  const [rankingError, setRankingError] = useState<string | null>(null);
+  const [rankingUpdatedAt, setRankingUpdatedAt] = useState<string | null>(null);
 
   const recentOrders = useMemo(
     () =>
@@ -169,6 +188,52 @@ export default function HomePage() {
     void loadDashboard();
   }, []);
 
+  const loadRealtimeRanking = async (
+    market: RankingMarketCode,
+    options?: {
+      silent?: boolean;
+    },
+  ) => {
+    const shouldLoadSilently = options?.silent ?? false;
+    if (!shouldLoadSilently) {
+      setRankingLoading(true);
+    }
+
+    try {
+      const ranking = await fetchRealtimeStockRanking(market);
+      setRankingItems(Array.isArray(ranking.items) ? ranking.items : []);
+      setRankingUpdatedAt(ranking.updated_at);
+      setRankingError(null);
+    } catch (err) {
+      if (!shouldLoadSilently) {
+        setRankingItems([]);
+      }
+
+      setRankingError(err instanceof Error ? err.message : "실시간 순위를 불러오는 중 오류가 발생했습니다.");
+    } finally {
+      if (!shouldLoadSilently) {
+        setRankingLoading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    void loadRealtimeRanking(rankingMarket);
+
+    const timerId = window.setInterval(() => {
+      void loadRealtimeRanking(rankingMarket, { silent: true });
+    }, RANKING_REFRESH_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [rankingMarket]);
+
+  const handleRefreshAll = () => {
+    void loadDashboard();
+    void loadRealtimeRanking(rankingMarket);
+  };
+
   const handleLookup = async (event: FormEvent) => {
     event.preventDefault();
 
@@ -197,13 +262,22 @@ export default function HomePage() {
       title="트레이딩 대시보드"
       description="개인용 매매 현황을 한 화면에서 확인하세요."
       actions={
-        <button type="button" onClick={loadDashboard} disabled={dashboardLoading}>
-          {dashboardLoading ? "불러오는 중..." : "새로고침"}
+        <button type="button" onClick={handleRefreshAll} disabled={dashboardLoading || rankingLoading}>
+          {dashboardLoading || rankingLoading ? "불러오는 중..." : "새로고침"}
         </button>
       }
     >
       {dashboardLoading ? <p className="muted">대시보드 데이터를 불러오는 중입니다...</p> : null}
       {dashboardError ? <p className="error">{dashboardError}</p> : null}
+
+      <RealtimeRankingSection
+        market={rankingMarket}
+        items={rankingItems}
+        loading={rankingLoading}
+        error={rankingError}
+        updatedAt={rankingUpdatedAt}
+        onChangeMarket={setRankingMarket}
+      />
 
       <section className="panel">
         <div className="panel-header">

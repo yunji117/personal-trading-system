@@ -10,6 +10,27 @@ class StockPriceResponse(BaseModel):
     price: int
 
 
+StockMarketCode = Literal["KR", "US", "HK"]
+StockCurrencyCode = Literal["KRW", "USD", "HKD"]
+
+
+class StockRankingItemResponse(BaseModel):
+    rank: int = Field(ge=1)
+    symbol: str
+    name: str
+    price: float = Field(gt=0)
+    change_rate: float
+    volume: int = Field(ge=0)
+    turnover: float = Field(ge=0)
+    currency: StockCurrencyCode
+
+
+class StockRankingResponse(BaseModel):
+    market: StockMarketCode
+    updated_at: datetime
+    items: list[StockRankingItemResponse]
+
+
 class AccountHoldingResponse(BaseModel):
     symbol: str
     name: str
