@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from time import sleep
 from typing import Any, Optional
 
 from .kis_auth_client import KISAuthError
@@ -36,6 +37,8 @@ class KISAccountBalanceResult:
 class KoreaInvestmentAccountApiClient:
     kis_client: KoreaInvestmentApiClient
     timeout_seconds: float = 10.0
+    retry_attempts: int = 2
+    retry_backoff_seconds: float = 0.35
 
     def get_account_balance(self) -> KISAccountBalanceResult:
         cano, acnt_prdt_cd = self._parse_account_number(self.kis_client.account_no)
@@ -68,28 +71,12 @@ class KoreaInvestmentAccountApiClient:
             "CTX_AREA_NK100": "",
         }
 
-        try:
-            response = httpx.get(url, headers=headers, params=params, timeout=self.timeout_seconds)
-        except httpx.RequestError as exc:
-            raise KISAccountApiError(f"KIS account API request failed: {exc}") from exc
-
-        if response.status_code >= 400:
-            raise KISAccountApiError(
-                f"KIS account API request failed ({response.status_code}): {self._extract_error_message(response)}"
-            )
-
-        try:
-            data = response.json()
-        except ValueError as exc:
-            raise KISAccountApiError("KIS account API response is not valid JSON.") from exc
-
-        rt_cd = str(data.get("rt_cd", "")).strip()
-        if rt_cd and rt_cd != "0":
-            message = self._extract_kis_message(data)
-            if self._looks_like_account_error(message):
-                raise KISAccountApiConfigError(message)
-
-            raise KISAccountApiError(f"KIS account API error: {message}")
+        data = self._request_account_balance_json(
+            httpx=httpx,
+            url=url,
+            headers=headers,
+            params=params,
+        )
 
         holdings = self._parse_holdings(data.get("output1"))
         summary = self._extract_summary(data.get("output2"))
@@ -113,6 +100,56 @@ class KoreaInvestmentAccountApiClient:
             holdings=holdings,
             raw_response=data,
         )
+
+    def _request_account_balance_json(
+        self,
+        *,
+        httpx: Any,
+        url: str,
+        headers: dict[str, str],
+        params: dict[str, str],
+    ) -> dict[str, Any]:
+        attempts = max(0, self.retry_attempts) + 1
+
+        for attempt_index in range(attempts):
+            try:
+                response = httpx.get(url, headers=headers, params=params, timeout=self.timeout_seconds)
+            except httpx.RequestError as exc:
+                raise KISAccountApiError(f"KIS account API request failed: {exc}") from exc
+
+            if response.status_code >= 400:
+                message = self._extract_error_message(response)
+                if self._looks_like_rate_limit_error(message) and attempt_index < attempts - 1:
+                    sleep(self.retry_backoff_seconds * (attempt_index + 1))
+                    continue
+
+                raise KISAccountApiError(
+                    f"KIS account API request failed ({response.status_code}): {message}"
+                )
+
+            try:
+                data = response.json()
+            except ValueError as exc:
+                raise KISAccountApiError("KIS account API response is not valid JSON.") from exc
+
+            rt_cd = str(data.get("rt_cd", "")).strip()
+            if rt_cd and rt_cd != "0":
+                message = self._extract_kis_message(data)
+                if self._looks_like_rate_limit_error(message) and attempt_index < attempts - 1:
+                    sleep(self.retry_backoff_seconds * (attempt_index + 1))
+                    continue
+
+                if self._looks_like_account_error(message):
+                    raise KISAccountApiConfigError(message)
+
+                raise KISAccountApiError(f"KIS account API error: {message}")
+
+            if not isinstance(data, dict):
+                raise KISAccountApiError("KIS account API response JSON is not an object.")
+
+            return data
+
+        raise KISAccountApiError("KIS account API retry attempts exceeded.")
 
     def _parse_holdings(self, raw_output1: Any) -> list[KISAccountHoldingItem]:
         if not isinstance(raw_output1, list):
@@ -224,6 +261,18 @@ class KoreaInvestmentAccountApiClient:
             "acnt",
             "acnt_prdt_cd",
             "계좌번호",
+        ]
+        return any(keyword in lowered for keyword in keywords)
+
+    @staticmethod
+    def _looks_like_rate_limit_error(message: str) -> bool:
+        lowered = message.lower()
+        keywords = [
+            "초당 거래건수",
+            "too many requests",
+            "rate limit",
+            "호출량",
+            "request limit",
         ]
         return any(keyword in lowered for keyword in keywords)
 

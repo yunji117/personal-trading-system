@@ -43,7 +43,7 @@ class RealOrderService:
         )
 
     def get_order_history(self) -> OrderHistoryResponse:
-        raise NotImplementedError(
-            "Real order history is not implemented yet. "
-            "Use USE_MOCK=true or add DB-backed order history."
-        )
+        # TODO:
+        # Wire this to DB or broker history API once implemented.
+        # For now, do not fail dashboard rendering in real mode.
+        return OrderHistoryResponse(orders=[])

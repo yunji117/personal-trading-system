@@ -218,6 +218,10 @@ export default function HomePage() {
   };
 
   useEffect(() => {
+    if (dashboardLoading) {
+      return;
+    }
+
     void loadRealtimeRanking(rankingMarket);
 
     const timerId = window.setInterval(() => {
@@ -227,11 +231,11 @@ export default function HomePage() {
     return () => {
       window.clearInterval(timerId);
     };
-  }, [rankingMarket]);
+  }, [dashboardLoading, rankingMarket]);
 
-  const handleRefreshAll = () => {
-    void loadDashboard();
-    void loadRealtimeRanking(rankingMarket);
+  const handleRefreshAll = async () => {
+    await loadDashboard();
+    await loadRealtimeRanking(rankingMarket);
   };
 
   const handleLookup = async (event: FormEvent) => {
@@ -262,7 +266,13 @@ export default function HomePage() {
       title="트레이딩 대시보드"
       description="개인용 매매 현황을 한 화면에서 확인하세요."
       actions={
-        <button type="button" onClick={handleRefreshAll} disabled={dashboardLoading || rankingLoading}>
+        <button
+          type="button"
+          onClick={() => {
+            void handleRefreshAll();
+          }}
+          disabled={dashboardLoading || rankingLoading}
+        >
           {dashboardLoading || rankingLoading ? "불러오는 중..." : "새로고침"}
         </button>
       }
