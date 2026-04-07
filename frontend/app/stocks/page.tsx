@@ -9,6 +9,8 @@ import { RankingMarketCode, StockUniverseResponse } from "../stock/ranking/types
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 const DEFAULT_PAGE_SIZE = 30;
+const PRICE_FETCH_BATCH_SIZE = 4;
+const PRICE_FETCH_BATCH_DELAY_MS = 180;
 
 const MARKET_TABS: Array<{ code: RankingMarketCode; label: string }> = [
   { code: "KR", label: "한국" },
@@ -60,6 +62,20 @@ async function fetchUniverse(
   return data as StockUniverseResponse;
 }
 
+async function fetchStockPrice(symbol: string): Promise<number> {
+  const response = await fetch(`${API_BASE_URL}/api/stock/price?symbol=${encodeURIComponent(symbol)}`);
+  const data: unknown = await response.json();
+  if (!response.ok) {
+    throw new Error(parseErrorMessage(data, `${symbol} 현재가를 불러오지 못했습니다.`));
+  }
+
+  const parsed = data as { price?: unknown };
+  if (typeof parsed.price !== "number" || !Number.isFinite(parsed.price)) {
+    throw new Error("유효하지 않은 가격 응답입니다.");
+  }
+  return parsed.price;
+}
+
 function buildTradeLink(symbol: string, market: RankingMarketCode, name: string): string {
   const params = new URLSearchParams({
     symbol,
@@ -85,6 +101,8 @@ export default function StocksPage() {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<StockUniverseResponse["items"]>([]);
   const [total, setTotal] = useState(0);
+  const [priceMap, setPriceMap] = useState<Record<string, number | null>>({});
+  const [priceLoading, setPriceLoading] = useState(false);
 
   useEffect(() => {
     const nextMarket = marketParam ?? "KR";
@@ -128,7 +146,74 @@ export default function StocksPage() {
     };
   }, [market, page, pageSize, query]);
 
+  useEffect(() => {
+    if (items.length === 0) {
+      setPriceMap({});
+      setPriceLoading(false);
+      return;
+    }
+
+    let active = true;
+    setPriceLoading(true);
+    setPriceMap({});
+
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, ms);
+      });
+
+    const loadPrices = async () => {
+      const nextMap: Record<string, number | null> = {};
+
+      for (let index = 0; index < items.length; index += PRICE_FETCH_BATCH_SIZE) {
+        if (!active) {
+          return;
+        }
+
+        const batch = items.slice(index, index + PRICE_FETCH_BATCH_SIZE);
+        await Promise.all(
+          batch.map(async (item) => {
+            try {
+              const price = await fetchStockPrice(item.symbol);
+              nextMap[item.symbol] = price;
+            } catch {
+              nextMap[item.symbol] = null;
+            }
+          }),
+        );
+
+        if (active) {
+          setPriceMap((previous) => ({ ...previous, ...nextMap }));
+        }
+
+        if (index + PRICE_FETCH_BATCH_SIZE < items.length) {
+          await wait(PRICE_FETCH_BATCH_DELAY_MS);
+        }
+      }
+
+      if (active) {
+        setPriceLoading(false);
+      }
+    };
+
+    void loadPrices();
+
+    return () => {
+      active = false;
+    };
+  }, [items]);
+
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / pageSize)), [pageSize, total]);
+
+  const formatPriceByMarket = (price: number): string => {
+    if (market === "KR") {
+      return `${Math.round(price).toLocaleString("ko-KR")}원`;
+    }
+    if (market === "US") {
+      return `${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
+    }
+    return `${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} HKD`;
+  };
 
   const updateMarketParam = (nextMarket: RankingMarketCode) => {
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -198,6 +283,7 @@ export default function StocksPage() {
           <p className="muted">
             전체 {total.toLocaleString("ko-KR")}개 중 {currentStart.toLocaleString("ko-KR")}-
             {currentEnd.toLocaleString("ko-KR")} 표시
+            {priceLoading ? " · 현재가 조회 중..." : ""}
           </p>
           <label className="stock-page-size">
             페이지 크기
@@ -231,6 +317,7 @@ export default function StocksPage() {
                   <th>번호</th>
                   <th>종목명</th>
                   <th>종목코드</th>
+                  <th>현재가</th>
                   <th>거래</th>
                 </tr>
               </thead>
@@ -242,6 +329,18 @@ export default function StocksPage() {
                       <p className="ranking-name">{item.name}</p>
                     </td>
                     <td className="stock-code-cell">{item.symbol}</td>
+                    <td className="stock-price-cell">
+                      {(() => {
+                        const rowPrice = priceMap[item.symbol];
+                        if (rowPrice === undefined) {
+                          return "조회 중";
+                        }
+                        if (rowPrice === null) {
+                          return "-";
+                        }
+                        return formatPriceByMarket(rowPrice);
+                      })()}
+                    </td>
                     <td>
                       <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-trade-link">
                         매매

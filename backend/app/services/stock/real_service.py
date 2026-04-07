@@ -84,6 +84,7 @@ MARKET_CURRENCY: dict[StockMarketCode, StockCurrencyCode] = {
 RANKING_CACHE_TTL_SECONDS = 12
 QUOTE_REQUEST_INTERVAL_SECONDS = 0.12
 UNIVERSE_CACHE_TTL_SECONDS = 60 * 60 * 6
+PRICE_CACHE_TTL_SECONDS = 8
 
 KR_MASTER_SOURCES: list[tuple[str, int]] = [
     ("https://new.real.download.dws.co.kr/common/master/kospi_code.mst.zip", 228),
@@ -97,9 +98,14 @@ class RealStockService:
         self._stock_client = stock_client
         self._ranking_cache: dict[StockMarketCode, tuple[datetime, StockRankingResponse]] = {}
         self._universe_cache: dict[StockMarketCode, tuple[datetime, list[StockUniverseItemResponse]]] = {}
+        self._price_cache: dict[str, tuple[datetime, StockPriceResponse]] = {}
 
     def get_price(self, symbol: str) -> StockPriceResponse:
         normalized_symbol = symbol.strip().upper()
+        cached_price = self._get_cached_price(normalized_symbol)
+        if cached_price is not None:
+            return cached_price
+
         try:
             result = self._stock_client.get_current_price(normalized_symbol)
         except KISStockApiInvalidSymbolError as exc:
@@ -107,10 +113,12 @@ class RealStockService:
         except KISStockApiError as exc:
             raise RuntimeError(str(exc)) from exc
 
-        return StockPriceResponse(
+        response = StockPriceResponse(
             symbol=result.symbol,
             price=result.price,
         )
+        self._price_cache[normalized_symbol] = (datetime.now(tz=timezone.utc), response)
+        return response
 
     def get_realtime_ranking(self, market: str) -> StockRankingResponse:
         normalized_market = self._normalize_market(market)
@@ -254,6 +262,17 @@ class RealStockService:
         age_seconds = (datetime.now(tz=timezone.utc) - cached_at).total_seconds()
         if age_seconds <= UNIVERSE_CACHE_TTL_SECONDS:
             return cached_items
+        return None
+
+    def _get_cached_price(self, symbol: str) -> StockPriceResponse | None:
+        cache_entry = self._price_cache.get(symbol)
+        if cache_entry is None:
+            return None
+
+        cached_at, cached_price = cache_entry
+        age_seconds = (datetime.now(tz=timezone.utc) - cached_at).total_seconds()
+        if age_seconds <= PRICE_CACHE_TTL_SECONDS:
+            return cached_price
         return None
 
     def _load_kr_universe_from_master(self) -> list[StockUniverseItemResponse]:

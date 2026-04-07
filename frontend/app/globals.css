@@ -428,14 +428,19 @@ a:hover {
 .ranking-table-stock-list td:nth-child(1),
 .ranking-table-stock-list th:nth-child(3),
 .ranking-table-stock-list td:nth-child(3),
-.ranking-table-stock-list th:nth-child(4),
-.ranking-table-stock-list td:nth-child(4) {
+.ranking-table-stock-list th:nth-child(5),
+.ranking-table-stock-list td:nth-child(5) {
   text-align: center;
 }
 
 .stock-code-cell {
   font-weight: 700;
   letter-spacing: 0.03em;
+}
+
+.stock-price-cell {
+  text-align: right;
+  font-weight: 700;
 }
 
 .stock-search-form {
