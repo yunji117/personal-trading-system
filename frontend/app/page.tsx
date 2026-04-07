@@ -9,8 +9,14 @@ import { AccountBalanceResponse } from "./account/balance/types";
 import DashboardShell from "./components/DashboardShell";
 import OrderHistoryTable from "./order/history/components/OrderHistoryTable";
 import { OrderHistoryItem, OrderHistoryResponse } from "./order/history/types";
+import PriceTopSection from "./stock/price-top/components/PriceTopSection";
 import RealtimeRankingSection from "./stock/ranking/components/RealtimeRankingSection";
-import { RankingMarketCode, RealtimeStockRankingResponse } from "./stock/ranking/types";
+import {
+  PriceSortOrder,
+  PriceTopResponse,
+  RankingMarketCode,
+  RealtimeStockRankingResponse,
+} from "./stock/ranking/types";
 
 type StockPriceResponse = {
   symbol: string;
@@ -78,6 +84,19 @@ async function fetchRealtimeStockRanking(market: RankingMarketCode): Promise<Rea
   return data as RealtimeStockRankingResponse;
 }
 
+async function fetchPriceTop(market: RankingMarketCode, sort: PriceSortOrder): Promise<PriceTopResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/stock/price-top?market=${encodeURIComponent(market)}&sort=${encodeURIComponent(sort)}&limit=10`,
+  );
+  const data: unknown = await response.json();
+
+  if (!response.ok) {
+    throw new Error(parseErrorMessage(data, "전체 종목 가격 Top 10을 불러오지 못했습니다."));
+  }
+
+  return data as PriceTopResponse;
+}
+
 function formatNumber(value: number): string {
   return value.toLocaleString("ko-KR");
 }
@@ -109,6 +128,12 @@ export default function HomePage() {
   const [rankingLoading, setRankingLoading] = useState(true);
   const [rankingError, setRankingError] = useState<string | null>(null);
   const [rankingUpdatedAt, setRankingUpdatedAt] = useState<string | null>(null);
+  const [priceTopMarket, setPriceTopMarket] = useState<RankingMarketCode>("KR");
+  const [priceTopSort, setPriceTopSort] = useState<PriceSortOrder>("LOW");
+  const [priceTopItems, setPriceTopItems] = useState<PriceTopResponse["items"]>([]);
+  const [priceTopLoading, setPriceTopLoading] = useState(true);
+  const [priceTopError, setPriceTopError] = useState<string | null>(null);
+  const [priceTopUpdatedAt, setPriceTopUpdatedAt] = useState<string | null>(null);
 
   const recentOrders = useMemo(
     () =>
@@ -196,9 +221,55 @@ export default function HomePage() {
     };
   }, [dashboardLoading, rankingMarket]);
 
+  const loadPriceTop = async (
+    market: RankingMarketCode,
+    sort: PriceSortOrder,
+    options?: {
+      silent?: boolean;
+    },
+  ) => {
+    const shouldLoadSilently = options?.silent ?? false;
+    if (!shouldLoadSilently) {
+      setPriceTopLoading(true);
+    }
+
+    try {
+      const response = await fetchPriceTop(market, sort);
+      setPriceTopItems(Array.isArray(response.items) ? response.items : []);
+      setPriceTopUpdatedAt(response.updated_at);
+      setPriceTopError(null);
+    } catch (err) {
+      if (!shouldLoadSilently) {
+        setPriceTopItems([]);
+      }
+      setPriceTopError(err instanceof Error ? err.message : "Top 10 가격을 불러오는 중 오류가 발생했습니다.");
+    } finally {
+      if (!shouldLoadSilently) {
+        setPriceTopLoading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (dashboardLoading) {
+      return;
+    }
+
+    void loadPriceTop(priceTopMarket, priceTopSort);
+
+    const timerId = window.setInterval(() => {
+      void loadPriceTop(priceTopMarket, priceTopSort, { silent: true });
+    }, RANKING_REFRESH_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [dashboardLoading, priceTopMarket, priceTopSort]);
+
   const handleRefreshAll = async () => {
     await loadDashboard();
     await loadRealtimeRanking(rankingMarket);
+    await loadPriceTop(priceTopMarket, priceTopSort);
   };
 
   const handleLookup = async (event: FormEvent) => {
@@ -234,9 +305,9 @@ export default function HomePage() {
           onClick={() => {
             void handleRefreshAll();
           }}
-          disabled={dashboardLoading || rankingLoading}
+          disabled={dashboardLoading || rankingLoading || priceTopLoading}
         >
-          {dashboardLoading || rankingLoading ? "불러오는 중..." : "새로고침"}
+          {dashboardLoading || rankingLoading || priceTopLoading ? "불러오는 중..." : "새로고침"}
         </button>
       }
     >
@@ -250,6 +321,17 @@ export default function HomePage() {
         error={rankingError}
         updatedAt={rankingUpdatedAt}
         onChangeMarket={setRankingMarket}
+      />
+
+      <PriceTopSection
+        market={priceTopMarket}
+        sort={priceTopSort}
+        items={priceTopItems}
+        loading={priceTopLoading}
+        error={priceTopError}
+        updatedAt={priceTopUpdatedAt}
+        onChangeMarket={setPriceTopMarket}
+        onChangeSort={setPriceTopSort}
       />
 
       <section className="panel">

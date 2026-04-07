@@ -4,6 +4,9 @@ from typing import Any, cast
 from ...schemas import (
     StockMarketCode,
     StockPriceResponse,
+    StockPriceSortOrder,
+    StockPriceTopItemResponse,
+    StockPriceTopResponse,
     StockRankingItemResponse,
     StockRankingResponse,
 )
@@ -111,5 +114,36 @@ class MockStockService:
             items=[
                 item.model_copy(update={"rank": index + 1})
                 for index, item in enumerate(ranked_items)
+            ],
+        )
+
+    def get_price_top(self, market: str, sort: str, limit: int) -> StockPriceTopResponse:
+        normalized_market = normalize_market_code(market)
+        normalized_sort = sort.strip().upper()
+        if normalized_sort not in {"LOW", "HIGH"}:
+            raise ValueError("sort must be one of LOW, HIGH.")
+
+        now = datetime.now(tz=timezone.utc)
+        generated_items = [
+            _build_ranking_item(raw_item=raw_item, index=index, now=now)
+            for index, raw_item in enumerate(MOCK_MARKET_RANKINGS[normalized_market])
+        ]
+        reverse = normalized_sort == "HIGH"
+        sorted_items = sorted(generated_items, key=lambda item: item.price, reverse=reverse)
+
+        limited_items = sorted_items[: max(1, limit)]
+        return StockPriceTopResponse(
+            market=normalized_market,
+            sort=cast(StockPriceSortOrder, normalized_sort),
+            updated_at=now,
+            items=[
+                StockPriceTopItemResponse(
+                    rank=index + 1,
+                    symbol=item.symbol,
+                    name=item.name,
+                    price=item.price,
+                    currency=item.currency,
+                )
+                for index, item in enumerate(limited_items)
             ],
         )

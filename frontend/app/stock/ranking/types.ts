@@ -1,5 +1,6 @@
 export type RankingMarketCode = "KR" | "US" | "HK";
 export type RankingCurrencyCode = "KRW" | "USD" | "HKD";
+export type PriceSortOrder = "LOW" | "HIGH";
 
 export type RealtimeRankingItem = {
   rank: number;
@@ -16,4 +17,19 @@ export type RealtimeStockRankingResponse = {
   market: RankingMarketCode;
   updated_at: string;
   items: RealtimeRankingItem[];
+};
+
+export type PriceTopItem = {
+  rank: number;
+  symbol: string;
+  name: string;
+  price: number;
+  currency: RankingCurrencyCode;
+};
+
+export type PriceTopResponse = {
+  market: RankingMarketCode;
+  sort: PriceSortOrder;
+  updated_at: string;
+  items: PriceTopItem[];
 };

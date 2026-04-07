@@ -8,6 +8,7 @@ from ..schemas import (
     OrderCreateResponse,
     OrderHistoryResponse,
     StockPriceResponse,
+    StockPriceTopResponse,
     StockRankingResponse,
 )
 
@@ -17,6 +18,9 @@ class StockService(Protocol):
         ...
 
     def get_realtime_ranking(self, market: str) -> StockRankingResponse:
+        ...
+
+    def get_price_top(self, market: str, sort: str, limit: int) -> StockPriceTopResponse:
         ...
 
 

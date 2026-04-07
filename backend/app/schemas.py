@@ -31,6 +31,24 @@ class StockRankingResponse(BaseModel):
     items: list[StockRankingItemResponse]
 
 
+StockPriceSortOrder = Literal["LOW", "HIGH"]
+
+
+class StockPriceTopItemResponse(BaseModel):
+    rank: int = Field(ge=1)
+    symbol: str
+    name: str
+    price: float = Field(gt=0)
+    currency: StockCurrencyCode
+
+
+class StockPriceTopResponse(BaseModel):
+    market: StockMarketCode
+    sort: StockPriceSortOrder
+    updated_at: datetime
+    items: list[StockPriceTopItemResponse]
+
+
 class AccountHoldingResponse(BaseModel):
     symbol: str
     name: str

@@ -14,6 +14,9 @@ from ...clients.kis_stock_client import (
 from ...schemas import (
     StockMarketCode,
     StockPriceResponse,
+    StockPriceSortOrder,
+    StockPriceTopItemResponse,
+    StockPriceTopResponse,
     StockCurrencyCode,
     StockRankingItemResponse,
     StockRankingResponse,
@@ -151,6 +154,33 @@ class RealStockService:
         )
         self._ranking_cache[normalized_market] = (updated_at, response)
         return response
+
+    def get_price_top(self, market: str, sort: str, limit: int) -> StockPriceTopResponse:
+        normalized_market = self._normalize_market(market)
+        normalized_sort = sort.strip().upper()
+        if normalized_sort not in {"LOW", "HIGH"}:
+            raise ValueError("sort must be one of LOW, HIGH.")
+
+        ranking = self.get_realtime_ranking(normalized_market)
+        reverse = normalized_sort == "HIGH"
+        sorted_items = sorted(ranking.items, key=lambda item: item.price, reverse=reverse)
+        limited_items = sorted_items[: max(1, limit)]
+
+        return StockPriceTopResponse(
+            market=normalized_market,
+            sort=cast(StockPriceSortOrder, normalized_sort),
+            updated_at=ranking.updated_at,
+            items=[
+                StockPriceTopItemResponse(
+                    rank=index + 1,
+                    symbol=item.symbol,
+                    name=item.name,
+                    price=item.price,
+                    currency=item.currency,
+                )
+                for index, item in enumerate(limited_items)
+            ],
+        )
 
     def _get_cached_ranking(self, market: StockMarketCode) -> StockRankingResponse | None:
         cache_entry = self._ranking_cache.get(market)

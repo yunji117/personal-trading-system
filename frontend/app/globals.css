@@ -286,10 +286,24 @@ a:hover {
   font-size: 0.82rem;
 }
 
+.ranking-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  margin-bottom: 0.9rem;
+  flex-wrap: wrap;
+}
+
 .ranking-tabs {
   display: flex;
   gap: 0.5rem;
+  flex-wrap: wrap;
   margin-bottom: 0.9rem;
+}
+
+.ranking-controls .ranking-tabs {
+  margin-bottom: 0;
 }
 
 .ranking-tab {
@@ -313,6 +327,38 @@ a:hover {
 }
 
 :root[data-theme="light"] .ranking-tab-active {
+  color: #ffffff;
+}
+
+.ranking-sort-buttons {
+  display: flex;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ranking-sort-button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-soft) 86%, transparent);
+  color: var(--text-soft);
+  padding: 0.34rem 0.68rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ranking-sort-button:hover {
+  color: var(--text);
+}
+
+.ranking-sort-button-active {
+  color: #ffffff;
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+:root[data-theme="light"] .ranking-sort-button-active {
   color: #ffffff;
 }
 
@@ -370,6 +416,11 @@ a:hover {
 
 .ranking-table th:nth-child(6),
 .ranking-table td:nth-child(6) {
+  text-align: center;
+}
+
+.ranking-table-price-top th:nth-child(4),
+.ranking-table-price-top td:nth-child(4) {
   text-align: center;
 }
 
@@ -806,6 +857,15 @@ pre {
 
   .ranking-tabs {
     gap: 0.42rem;
+  }
+
+  .ranking-controls {
+    align-items: flex-start;
+  }
+
+  .ranking-sort-buttons {
+    width: 100%;
+    justify-content: flex-start;
   }
 
   .ranking-tab {
