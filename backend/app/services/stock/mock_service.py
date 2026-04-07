@@ -150,8 +150,12 @@ class MockStockService:
             ],
         )
 
-    def get_universe(self, market: str, query: str, page: int, page_size: int) -> StockUniverseResponse:
+    def get_universe(self, market: str, sort: str, query: str, page: int, page_size: int) -> StockUniverseResponse:
         normalized_market = normalize_market_code(market)
+        normalized_sort = sort.strip().upper()
+        if normalized_sort not in {"NONE", "LOW", "HIGH"}:
+            raise ValueError("sort must be one of NONE, LOW, HIGH.")
+
         normalized_query = query.strip()
         lowered_query = normalized_query.lower()
 
@@ -159,6 +163,8 @@ class MockStockService:
             StockUniverseItemResponse(
                 symbol=str(raw_item["symbol"]).upper(),
                 name=str(raw_item["name"]),
+                price=float(raw_item["price"]),
+                currency=str(raw_item["currency"]).upper(),
             )
             for raw_item in MOCK_MARKET_RANKINGS[normalized_market]
         ]
@@ -172,12 +178,32 @@ class MockStockService:
         else:
             filtered_items = base_items
 
+        if normalized_sort == "LOW":
+            filtered_items = sorted(
+                filtered_items,
+                key=lambda item: (
+                    item.price is None,
+                    float(item.price) if item.price is not None else float("inf"),
+                    item.symbol,
+                ),
+            )
+        elif normalized_sort == "HIGH":
+            filtered_items = sorted(
+                filtered_items,
+                key=lambda item: (
+                    item.price is None,
+                    -(float(item.price) if item.price is not None else 0.0),
+                    item.symbol,
+                ),
+            )
+
         total = len(filtered_items)
         start_index = (page - 1) * page_size
         end_index = start_index + page_size
 
         return StockUniverseResponse(
             market=normalized_market,
+            sort=cast(StockPriceSortOrder, normalized_sort),
             query=normalized_query,
             page=page,
             page_size=page_size,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from ...clients.kis_account_client import (
     KISAccountApiConfigError,
@@ -15,8 +16,8 @@ BALANCE_CACHE_TTL_SECONDS = 20
 class RealAccountService:
     def __init__(self, account_client: KoreaInvestmentAccountApiClient):
         self._account_client = account_client
-        self._last_balance: AccountBalanceResponse | None = None
-        self._last_balance_at: datetime | None = None
+        self._last_balance: Optional[AccountBalanceResponse] = None
+        self._last_balance_at: Optional[datetime] = None
 
     def get_balance(self) -> AccountBalanceResponse:
         try:

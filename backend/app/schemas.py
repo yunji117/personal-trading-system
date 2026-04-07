@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -32,6 +32,7 @@ class StockRankingResponse(BaseModel):
 
 
 StockPriceSortOrder = Literal["LOW", "HIGH"]
+StockUniverseSortOrder = Literal["NONE", "LOW", "HIGH"]
 
 
 class StockPriceTopItemResponse(BaseModel):
@@ -52,10 +53,13 @@ class StockPriceTopResponse(BaseModel):
 class StockUniverseItemResponse(BaseModel):
     symbol: str
     name: str
+    price: Optional[float] = None
+    currency: Optional[StockCurrencyCode] = None
 
 
 class StockUniverseResponse(BaseModel):
     market: StockMarketCode
+    sort: StockUniverseSortOrder
     query: str
     page: int = Field(ge=1)
     page_size: int = Field(ge=1)

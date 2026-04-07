@@ -5,12 +5,10 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import DashboardShell from "../components/DashboardShell";
-import { RankingMarketCode, StockUniverseResponse } from "../stock/ranking/types";
+import { RankingMarketCode, StockUniverseResponse, UniverseSortOrder } from "../stock/ranking/types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 const DEFAULT_PAGE_SIZE = 30;
-const PRICE_FETCH_BATCH_SIZE = 4;
-const PRICE_FETCH_BATCH_DELAY_MS = 180;
 
 const MARKET_TABS: Array<{ code: RankingMarketCode; label: string }> = [
   { code: "KR", label: "한국" },
@@ -45,13 +43,14 @@ function parseErrorMessage(data: unknown, fallback: string): string {
 
 async function fetchUniverse(
   market: RankingMarketCode,
+  sort: UniverseSortOrder,
   query: string,
   page: number,
   pageSize: number,
 ): Promise<StockUniverseResponse> {
-  const url = `${API_BASE_URL}/api/stock/universe?market=${encodeURIComponent(market)}&query=${encodeURIComponent(
-    query,
-  )}&page=${page}&page_size=${pageSize}`;
+  const url = `${API_BASE_URL}/api/stock/universe?market=${encodeURIComponent(market)}&sort=${encodeURIComponent(
+    sort,
+  )}&query=${encodeURIComponent(query)}&page=${page}&page_size=${pageSize}`;
   const response = await fetch(url);
   const data: unknown = await response.json();
 
@@ -60,20 +59,6 @@ async function fetchUniverse(
   }
 
   return data as StockUniverseResponse;
-}
-
-async function fetchStockPrice(symbol: string): Promise<number> {
-  const response = await fetch(`${API_BASE_URL}/api/stock/price?symbol=${encodeURIComponent(symbol)}`);
-  const data: unknown = await response.json();
-  if (!response.ok) {
-    throw new Error(parseErrorMessage(data, `${symbol} 현재가를 불러오지 못했습니다.`));
-  }
-
-  const parsed = data as { price?: unknown };
-  if (typeof parsed.price !== "number" || !Number.isFinite(parsed.price)) {
-    throw new Error("유효하지 않은 가격 응답입니다.");
-  }
-  return parsed.price;
 }
 
 function buildTradeLink(symbol: string, market: RankingMarketCode, name: string): string {
@@ -101,8 +86,7 @@ export default function StocksPage() {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<StockUniverseResponse["items"]>([]);
   const [total, setTotal] = useState(0);
-  const [priceMap, setPriceMap] = useState<Record<string, number | null>>({});
-  const [priceLoading, setPriceLoading] = useState(false);
+  const [priceSortOrder, setPriceSortOrder] = useState<UniverseSortOrder>("NONE");
 
   useEffect(() => {
     const nextMarket = marketParam ?? "KR";
@@ -118,7 +102,7 @@ export default function StocksPage() {
 
     void (async () => {
       try {
-        const result = await fetchUniverse(market, query, page, pageSize);
+        const result = await fetchUniverse(market, priceSortOrder, query, page, pageSize);
         if (!active) {
           return;
         }
@@ -144,72 +128,23 @@ export default function StocksPage() {
     return () => {
       active = false;
     };
-  }, [market, page, pageSize, query]);
-
-  useEffect(() => {
-    if (items.length === 0) {
-      setPriceMap({});
-      setPriceLoading(false);
-      return;
-    }
-
-    let active = true;
-    setPriceLoading(true);
-    setPriceMap({});
-
-    const wait = (ms: number) =>
-      new Promise<void>((resolve) => {
-        window.setTimeout(resolve, ms);
-      });
-
-    const loadPrices = async () => {
-      const nextMap: Record<string, number | null> = {};
-
-      for (let index = 0; index < items.length; index += PRICE_FETCH_BATCH_SIZE) {
-        if (!active) {
-          return;
-        }
-
-        const batch = items.slice(index, index + PRICE_FETCH_BATCH_SIZE);
-        await Promise.all(
-          batch.map(async (item) => {
-            try {
-              const price = await fetchStockPrice(item.symbol);
-              nextMap[item.symbol] = price;
-            } catch {
-              nextMap[item.symbol] = null;
-            }
-          }),
-        );
-
-        if (active) {
-          setPriceMap((previous) => ({ ...previous, ...nextMap }));
-        }
-
-        if (index + PRICE_FETCH_BATCH_SIZE < items.length) {
-          await wait(PRICE_FETCH_BATCH_DELAY_MS);
-        }
-      }
-
-      if (active) {
-        setPriceLoading(false);
-      }
-    };
-
-    void loadPrices();
-
-    return () => {
-      active = false;
-    };
-  }, [items]);
+  }, [market, page, pageSize, priceSortOrder, query]);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / pageSize)), [pageSize, total]);
 
-  const formatPriceByMarket = (price: number): string => {
-    if (market === "KR") {
+  const formatPriceByMarket = (
+    price: number | null,
+    currency: "KRW" | "USD" | "HKD" | null,
+  ): string => {
+    if (price === null) {
+      return "-";
+    }
+
+    const normalizedCurrency = currency ?? (market === "KR" ? "KRW" : market === "US" ? "USD" : "HKD");
+    if (normalizedCurrency === "KRW") {
       return `${Math.round(price).toLocaleString("ko-KR")}원`;
     }
-    if (market === "US") {
+    if (normalizedCurrency === "USD") {
       return `${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
     }
     return `${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} HKD`;
@@ -249,23 +184,48 @@ export default function StocksPage() {
       }
     >
       <section className="panel">
-        <div className="ranking-tabs" role="tablist" aria-label="시장 탭">
-          {MARKET_TABS.map((tab) => (
+        <div className="ranking-controls">
+          <div className="ranking-tabs" role="tablist" aria-label="시장 탭">
+            {MARKET_TABS.map((tab) => (
+              <button
+                key={tab.code}
+                type="button"
+                role="tab"
+                aria-selected={market === tab.code}
+                className={market === tab.code ? "ranking-tab ranking-tab-active" : "ranking-tab"}
+                onClick={() => {
+                  setMarket(tab.code);
+                  setPage(1);
+                  updateMarketParam(tab.code);
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="ranking-sort-buttons" aria-label="금액 정렬">
             <button
-              key={tab.code}
               type="button"
-              role="tab"
-              aria-selected={market === tab.code}
-              className={market === tab.code ? "ranking-tab ranking-tab-active" : "ranking-tab"}
+              className={priceSortOrder === "LOW" ? "ranking-sort-button ranking-sort-button-active" : "ranking-sort-button"}
               onClick={() => {
-                setMarket(tab.code);
+                setPriceSortOrder("LOW");
                 setPage(1);
-                updateMarketParam(tab.code);
               }}
             >
-              {tab.label}
+              금액 낮은 순
             </button>
-          ))}
+            <button
+              type="button"
+              className={priceSortOrder === "HIGH" ? "ranking-sort-button ranking-sort-button-active" : "ranking-sort-button"}
+              onClick={() => {
+                setPriceSortOrder("HIGH");
+                setPage(1);
+              }}
+            >
+              금액 높은 순
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleSearch} className="stock-search-form">
@@ -283,7 +243,6 @@ export default function StocksPage() {
           <p className="muted">
             전체 {total.toLocaleString("ko-KR")}개 중 {currentStart.toLocaleString("ko-KR")}-
             {currentEnd.toLocaleString("ko-KR")} 표시
-            {priceLoading ? " · 현재가 조회 중..." : ""}
           </p>
           <label className="stock-page-size">
             페이지 크기
@@ -329,18 +288,7 @@ export default function StocksPage() {
                       <p className="ranking-name">{item.name}</p>
                     </td>
                     <td className="stock-code-cell">{item.symbol}</td>
-                    <td className="stock-price-cell">
-                      {(() => {
-                        const rowPrice = priceMap[item.symbol];
-                        if (rowPrice === undefined) {
-                          return "조회 중";
-                        }
-                        if (rowPrice === null) {
-                          return "-";
-                        }
-                        return formatPriceByMarket(rowPrice);
-                      })()}
-                    </td>
+                    <td className="stock-price-cell">{formatPriceByMarket(item.price, item.currency)}</td>
                     <td>
                       <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-trade-link">
                         매매

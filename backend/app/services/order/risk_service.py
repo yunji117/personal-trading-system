@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from threading import Lock
-from typing import Callable
+from typing import Callable, Optional
 
 from ...schemas import OrderCreateRequest, OrderCreateResponse, OrderHistoryResponse
 from ..interfaces import OrderService
@@ -30,7 +30,7 @@ class OrderRiskService:
         daily_max_orders: int,
         duplicate_order_block_seconds: int,
         emergency_stop: bool,
-        now_provider: Callable[[], datetime] | None = None,
+        now_provider: Optional[Callable[[], datetime]] = None,
     ) -> None:
         self._max_order_amount = max_order_amount
         self._daily_max_orders = daily_max_orders
