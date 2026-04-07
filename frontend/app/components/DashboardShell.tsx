@@ -6,10 +6,10 @@ import { usePathname } from "next/navigation";
 import ThemeToggleButton from "./ThemeToggleButton";
 
 const NAV_ITEMS = [
-  { href: "/", label: "대시보드" },
-  { href: "/account/balance", label: "계좌 잔고" },
+  { href: "/stocks", label: "한국" },
+  { href: "/account/balance/us", label: "미국 계좌잔고" },
   { href: "/order/manual", label: "수동 주문" },
-  { href: "/order/history", label: "주문 내역" },
+  { href: "/order/history", label: "주문내역" },
 ];
 
 type DashboardShellProps = {

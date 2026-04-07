@@ -10,6 +10,7 @@ from ..schemas import (
     StockPriceResponse,
     StockPriceTopResponse,
     StockRankingResponse,
+    StockUniverseResponse,
 )
 
 
@@ -21,6 +22,9 @@ class StockService(Protocol):
         ...
 
     def get_price_top(self, market: str, sort: str, limit: int) -> StockPriceTopResponse:
+        ...
+
+    def get_universe(self, market: str, query: str, page: int, page_size: int) -> StockUniverseResponse:
         ...
 
 

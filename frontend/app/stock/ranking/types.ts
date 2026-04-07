@@ -33,3 +33,17 @@ export type PriceTopResponse = {
   updated_at: string;
   items: PriceTopItem[];
 };
+
+export type StockUniverseItem = {
+  symbol: string;
+  name: string;
+};
+
+export type StockUniverseResponse = {
+  market: RankingMarketCode;
+  query: string;
+  page: number;
+  page_size: number;
+  total: number;
+  items: StockUniverseItem[];
+};

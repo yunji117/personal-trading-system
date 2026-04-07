@@ -2,8 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from io import BytesIO
+from urllib.error import URLError
+from urllib.request import urlopen
 from time import sleep
 from typing import Any, cast
+from zipfile import ZipFile
 
 from ...clients.kis_stock_client import (
     KISCurrentPriceResult,
@@ -20,6 +24,8 @@ from ...schemas import (
     StockCurrencyCode,
     StockRankingItemResponse,
     StockRankingResponse,
+    StockUniverseItemResponse,
+    StockUniverseResponse,
 )
 
 
@@ -77,12 +83,20 @@ MARKET_CURRENCY: dict[StockMarketCode, StockCurrencyCode] = {
 
 RANKING_CACHE_TTL_SECONDS = 12
 QUOTE_REQUEST_INTERVAL_SECONDS = 0.12
+UNIVERSE_CACHE_TTL_SECONDS = 60 * 60 * 6
+
+KR_MASTER_SOURCES: list[tuple[str, int]] = [
+    ("https://new.real.download.dws.co.kr/common/master/kospi_code.mst.zip", 228),
+    ("https://new.real.download.dws.co.kr/common/master/kosdaq_code.mst.zip", 222),
+    ("https://new.real.download.dws.co.kr/common/master/konex_code.mst.zip", 184),
+]
 
 
 class RealStockService:
     def __init__(self, stock_client: KoreaInvestmentStockApiClient):
         self._stock_client = stock_client
         self._ranking_cache: dict[StockMarketCode, tuple[datetime, StockRankingResponse]] = {}
+        self._universe_cache: dict[StockMarketCode, tuple[datetime, list[StockUniverseItemResponse]]] = {}
 
     def get_price(self, symbol: str) -> StockPriceResponse:
         normalized_symbol = symbol.strip().upper()
@@ -181,6 +195,129 @@ class RealStockService:
                 for index, item in enumerate(limited_items)
             ],
         )
+
+    def get_universe(self, market: str, query: str, page: int, page_size: int) -> StockUniverseResponse:
+        normalized_market = self._normalize_market(market)
+        normalized_query = query.strip()
+        lowered_query = normalized_query.lower()
+
+        all_items = self._get_market_universe(normalized_market)
+        if lowered_query:
+            filtered_items = [
+                item
+                for item in all_items
+                if lowered_query in item.symbol.lower() or lowered_query in item.name.lower()
+            ]
+        else:
+            filtered_items = all_items
+
+        total = len(filtered_items)
+        start_index = (page - 1) * page_size
+        end_index = start_index + page_size
+
+        return StockUniverseResponse(
+            market=normalized_market,
+            query=normalized_query,
+            page=page,
+            page_size=page_size,
+            total=total,
+            items=filtered_items[start_index:end_index],
+        )
+
+    def _get_market_universe(self, market: StockMarketCode) -> list[StockUniverseItemResponse]:
+        cached = self._get_cached_universe(market)
+        if cached is not None:
+            return cached
+
+        if market == "KR":
+            try:
+                loaded_items = self._load_kr_universe_from_master()
+                if loaded_items:
+                    self._universe_cache[market] = (datetime.now(tz=timezone.utc), loaded_items)
+                    return loaded_items
+            except RuntimeError:
+                pass
+
+        fallback_items = [
+            StockUniverseItemResponse(symbol=item.display_symbol, name=item.name)
+            for item in REALTIME_MARKET_UNIVERSE[market]
+        ]
+        self._universe_cache[market] = (datetime.now(tz=timezone.utc), fallback_items)
+        return fallback_items
+
+    def _get_cached_universe(self, market: StockMarketCode) -> list[StockUniverseItemResponse] | None:
+        cache_entry = self._universe_cache.get(market)
+        if cache_entry is None:
+            return None
+
+        cached_at, cached_items = cache_entry
+        age_seconds = (datetime.now(tz=timezone.utc) - cached_at).total_seconds()
+        if age_seconds <= UNIVERSE_CACHE_TTL_SECONDS:
+            return cached_items
+        return None
+
+    def _load_kr_universe_from_master(self) -> list[StockUniverseItemResponse]:
+        merged: dict[str, str] = {}
+
+        for url, trim_right in KR_MASTER_SOURCES:
+            for symbol, name in self._download_kr_master_items(url=url, trim_right=trim_right):
+                if symbol not in merged:
+                    merged[symbol] = name
+
+        if not merged:
+            raise RuntimeError("KIS KR master universe is empty.")
+
+        return [
+            StockUniverseItemResponse(symbol=symbol, name=merged[symbol])
+            for symbol in sorted(merged.keys())
+        ]
+
+    @staticmethod
+    def _download_kr_master_items(*, url: str, trim_right: int) -> list[tuple[str, str]]:
+        try:
+            with urlopen(url, timeout=15) as response:
+                payload = response.read()
+        except (TimeoutError, URLError) as exc:
+            raise RuntimeError(f"KIS master download failed: {url}") from exc
+
+        rows: list[str] = []
+        with ZipFile(BytesIO(payload)) as zip_file:
+            for info in zip_file.infolist():
+                if info.is_dir():
+                    continue
+                with zip_file.open(info) as raw_file:
+                    decoded = raw_file.read().decode("cp949", errors="ignore")
+                rows.extend(decoded.splitlines())
+
+        items: list[tuple[str, str]] = []
+        for row in rows:
+            line = row.rstrip("\n").rstrip("\r")
+            if not line or len(line) <= 21:
+                continue
+
+            raw_symbol = line[0:9].strip()
+            symbol = RealStockService._extract_kr_symbol(raw_symbol)
+            if symbol is None:
+                continue
+
+            end_index = len(line) - trim_right
+            if end_index <= 21:
+                continue
+
+            name = line[21:end_index].strip()
+            if not name:
+                continue
+
+            items.append((symbol, name))
+
+        return items
+
+    @staticmethod
+    def _extract_kr_symbol(value: str) -> str | None:
+        digits_only = "".join(character for character in value if character.isdigit())
+        if len(digits_only) < 6:
+            return None
+        return digits_only[:6]
 
     def _get_cached_ranking(self, market: StockMarketCode) -> StockRankingResponse | None:
         cache_entry = self._ranking_cache.get(market)

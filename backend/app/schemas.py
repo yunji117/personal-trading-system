@@ -49,6 +49,20 @@ class StockPriceTopResponse(BaseModel):
     items: list[StockPriceTopItemResponse]
 
 
+class StockUniverseItemResponse(BaseModel):
+    symbol: str
+    name: str
+
+
+class StockUniverseResponse(BaseModel):
+    market: StockMarketCode
+    query: str
+    page: int = Field(ge=1)
+    page_size: int = Field(ge=1)
+    total: int = Field(ge=0)
+    items: list[StockUniverseItemResponse]
+
+
 class AccountHoldingResponse(BaseModel):
     symbol: str
     name: str

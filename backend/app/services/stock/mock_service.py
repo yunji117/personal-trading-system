@@ -9,6 +9,8 @@ from ...schemas import (
     StockPriceTopResponse,
     StockRankingItemResponse,
     StockRankingResponse,
+    StockUniverseItemResponse,
+    StockUniverseResponse,
 )
 
 MOCK_STOCK_PRICES: dict[str, int] = {
@@ -146,4 +148,39 @@ class MockStockService:
                 )
                 for index, item in enumerate(limited_items)
             ],
+        )
+
+    def get_universe(self, market: str, query: str, page: int, page_size: int) -> StockUniverseResponse:
+        normalized_market = normalize_market_code(market)
+        normalized_query = query.strip()
+        lowered_query = normalized_query.lower()
+
+        base_items = [
+            StockUniverseItemResponse(
+                symbol=str(raw_item["symbol"]).upper(),
+                name=str(raw_item["name"]),
+            )
+            for raw_item in MOCK_MARKET_RANKINGS[normalized_market]
+        ]
+
+        if lowered_query:
+            filtered_items = [
+                item
+                for item in base_items
+                if lowered_query in item.symbol.lower() or lowered_query in item.name.lower()
+            ]
+        else:
+            filtered_items = base_items
+
+        total = len(filtered_items)
+        start_index = (page - 1) * page_size
+        end_index = start_index + page_size
+
+        return StockUniverseResponse(
+            market=normalized_market,
+            query=normalized_query,
+            page=page,
+            page_size=page_size,
+            total=total,
+            items=filtered_items[start_index:end_index],
         )
