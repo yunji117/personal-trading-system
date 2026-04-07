@@ -17,14 +17,7 @@ type StockPriceResponse = {
   price: number;
 };
 
-type WatchStockItem = {
-  symbol: string;
-  price: number | null;
-  error?: string;
-};
-
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-const WATCH_SYMBOLS = ["005930", "AAPL", "TSLA"];
 const RANKING_REFRESH_INTERVAL_MS = 15000;
 
 function parseErrorMessage(data: unknown, fallback: string): string {
@@ -101,23 +94,9 @@ function formatPriceByCurrency(symbol: string, price: number): string {
   return `${formatNumber(price)}원`;
 }
 
-function getSymbolLabel(symbol: string): string {
-  if (symbol === "005930") {
-    return "삼성전자";
-  }
-  if (symbol === "AAPL") {
-    return "애플";
-  }
-  if (symbol === "TSLA") {
-    return "테슬라";
-  }
-  return symbol;
-}
-
 export default function HomePage() {
   const [account, setAccount] = useState<AccountBalanceResponse | null>(null);
   const [orders, setOrders] = useState<OrderHistoryItem[]>([]);
-  const [watchItems, setWatchItems] = useState<WatchStockItem[]>([]);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
 
@@ -160,22 +139,6 @@ export default function HomePage() {
       setOrders([]);
       errors.push(err instanceof Error ? err.message : "주문 내역 조회 중 오류가 발생했습니다.");
     }
-
-    const priceResults = await Promise.all(
-      WATCH_SYMBOLS.map(async (watchSymbol): Promise<WatchStockItem> => {
-        try {
-          const stock = await fetchStockPrice(watchSymbol);
-          return { symbol: stock.symbol, price: stock.price };
-        } catch (err) {
-          return {
-            symbol: watchSymbol,
-            price: null,
-            error: err instanceof Error ? err.message : "현재가 조회 실패",
-          };
-        }
-      }),
-    );
-    setWatchItems(priceResults);
 
     if (errors.length > 0) {
       setDashboardError(errors.join(" / "));
@@ -302,23 +265,6 @@ export default function HomePage() {
         ) : (
           <p className="muted">계좌 데이터를 불러오지 못했습니다.</p>
         )}
-      </section>
-
-      <section className="panel">
-        <div className="panel-header">
-          <h2 className="panel-title">주요 종목 현재가</h2>
-        </div>
-        <div className="watch-grid">
-          {watchItems.map((item) => (
-            <article key={item.symbol} className="watch-card">
-              <p className="watch-symbol">{getSymbolLabel(item.symbol)}</p>
-              <p className="watch-sub">{item.symbol}</p>
-              <p className={item.price !== null ? "watch-price" : "watch-price watch-price-error"}>
-                {item.price !== null ? formatPriceByCurrency(item.symbol, item.price) : "조회 실패"}
-              </p>
-            </article>
-          ))}
-        </div>
       </section>
 
       <div className="dashboard-split">

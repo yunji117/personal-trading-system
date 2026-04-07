@@ -368,6 +368,11 @@ a:hover {
   text-align: right;
 }
 
+.ranking-table th:nth-child(6),
+.ranking-table td:nth-child(6) {
+  text-align: center;
+}
+
 .ranking-rank {
   font-weight: 700;
   color: var(--warning);
@@ -382,6 +387,33 @@ a:hover {
   margin: 0.15rem 0 0;
   color: var(--text-soft);
   font-size: 0.8rem;
+}
+
+.ranking-name-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ranking-name-link:hover .ranking-name {
+  text-decoration: underline;
+}
+
+.ranking-trade-link {
+  display: inline-block;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-soft) 86%, transparent);
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ranking-trade-link:hover {
+  border-color: color-mix(in srgb, var(--primary) 70%, var(--border));
+  color: var(--primary);
 }
 
 .ranking-change {
@@ -401,6 +433,138 @@ a:hover {
 
 .ranking-change-flat {
   color: var(--text-soft);
+}
+
+.trade-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(420px, 1.35fr) minmax(340px, 1fr);
+}
+
+.trade-sub-title {
+  margin: 0.28rem 0 0;
+  color: var(--text-soft);
+  font-size: 0.88rem;
+}
+
+.trade-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.trade-market-badge,
+.trade-live-badge {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.trade-market-badge {
+  color: var(--text-soft);
+  background: color-mix(in srgb, var(--surface-soft) 82%, transparent);
+}
+
+.trade-live-badge {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 52%, var(--border));
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.trade-quote-grid {
+  display: grid;
+  gap: 0.72rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 0.9rem;
+}
+
+.trade-quote-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 88%, transparent);
+  padding: 0.75rem;
+}
+
+.trade-quote-label {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.78rem;
+}
+
+.trade-quote-value {
+  margin: 0.3rem 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.trade-quote-value-strong {
+  font-size: 1.2rem;
+}
+
+.price-chart-wrap {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-soft) 74%, transparent);
+  padding: 0.5rem;
+}
+
+.price-chart-svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 760 / 280;
+  display: block;
+  border-radius: 10px;
+}
+
+.price-chart-bg {
+  fill: color-mix(in srgb, var(--surface) 92%, transparent);
+}
+
+.price-chart-area {
+  fill: url(#priceAreaGradient);
+  stroke: none;
+}
+
+.price-chart-line {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trade-order-form {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.trade-order-form > button {
+  grid-column: span 2;
+}
+
+.trade-secondary-button {
+  background: color-mix(in srgb, var(--surface-soft) 88%, transparent);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.trade-secondary-button:hover {
+  background: color-mix(in srgb, var(--surface-soft) 98%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 62%, var(--border));
+}
+
+.trade-warning {
+  margin: 0 0 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--warning) 42%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--warning);
+  padding: 0.58rem 0.72rem;
+  font-size: 0.84rem;
+  font-weight: 600;
 }
 
 .inline-form {
@@ -605,6 +769,10 @@ pre {
   .dashboard-split {
     grid-template-columns: 1fr;
   }
+
+  .trade-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 768px) {
@@ -626,7 +794,9 @@ pre {
   }
 
   .summary-grid,
-  .order-form-grid {
+  .order-form-grid,
+  .trade-quote-grid,
+  .trade-order-form {
     grid-template-columns: 1fr;
   }
 
@@ -645,5 +815,9 @@ pre {
 
   .ranking-table {
     min-width: 560px;
+  }
+
+  .trade-order-form > button {
+    grid-column: span 1;
   }
 }

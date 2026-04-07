@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from time import sleep
 from typing import Any, Optional
 
 from .kis_auth_client import KISAuthError
@@ -24,6 +25,8 @@ class KISCurrentPriceResult:
 class KoreaInvestmentStockApiClient:
     kis_client: KoreaInvestmentApiClient
     timeout_seconds: float = 10.0
+    retry_attempts: int = 2
+    retry_backoff_seconds: float = 0.25
 
     def get_current_price(self, symbol: str) -> KISCurrentPriceResult:
         normalized_symbol = symbol.strip().upper()
@@ -138,26 +141,44 @@ class KoreaInvestmentStockApiClient:
         headers: dict[str, str],
         params: dict[str, str],
     ) -> dict[str, Any]:
-        try:
-            response = httpx.get(url, headers=headers, params=params, timeout=self.timeout_seconds)
-        except httpx.RequestError as exc:
-            raise KISStockApiError(f"KIS stock API request failed: {exc}") from exc
+        attempts = max(0, self.retry_attempts) + 1
 
-        if response.status_code >= 400:
-            message = self._extract_error_message(response)
-            if self._looks_like_symbol_error(message):
-                raise KISStockApiInvalidSymbolError(message)
-            raise KISStockApiError(f"KIS stock API request failed ({response.status_code}): {message}")
+        for attempt_index in range(attempts):
+            try:
+                response = httpx.get(url, headers=headers, params=params, timeout=self.timeout_seconds)
+            except httpx.RequestError as exc:
+                if attempt_index < attempts - 1:
+                    sleep(self.retry_backoff_seconds * (attempt_index + 1))
+                    continue
+                raise KISStockApiError(f"KIS stock API request failed: {exc}") from exc
 
-        try:
-            data = response.json()
-        except ValueError as exc:
-            raise KISStockApiError("KIS stock API response is not valid JSON.") from exc
+            if response.status_code >= 400:
+                message = self._extract_error_message(response)
+                if self._looks_like_symbol_error(message):
+                    raise KISStockApiInvalidSymbolError(message)
+                if self._looks_like_rate_limit_error(message) and attempt_index < attempts - 1:
+                    sleep(self.retry_backoff_seconds * (attempt_index + 1))
+                    continue
+                raise KISStockApiError(f"KIS stock API request failed ({response.status_code}): {message}")
 
-        if not isinstance(data, dict):
-            raise KISStockApiError("KIS stock API response JSON is not an object.")
+            try:
+                data = response.json()
+            except ValueError as exc:
+                raise KISStockApiError("KIS stock API response is not valid JSON.") from exc
 
-        return data
+            if not isinstance(data, dict):
+                raise KISStockApiError("KIS stock API response JSON is not an object.")
+
+            rt_cd = str(data.get("rt_cd", "")).strip()
+            if rt_cd and rt_cd != "0":
+                message = self._extract_kis_message(data)
+                if self._looks_like_rate_limit_error(message) and attempt_index < attempts - 1:
+                    sleep(self.retry_backoff_seconds * (attempt_index + 1))
+                    continue
+
+            return data
+
+        raise KISStockApiError("KIS stock API retry attempts exceeded.")
 
     def _validate_rt_cd(self, *, data: dict[str, Any], symbol: str, market: str) -> None:
         rt_cd = str(data.get("rt_cd", "")).strip()
@@ -251,5 +272,17 @@ class KoreaInvestmentStockApiClient:
             "not found",
             "symb",
             "ticker",
+        ]
+        return any(keyword in lowered for keyword in keywords)
+
+    @staticmethod
+    def _looks_like_rate_limit_error(message: str) -> bool:
+        lowered = message.lower()
+        keywords = [
+            "초당 거래건수",
+            "too many requests",
+            "rate limit",
+            "호출량",
+            "request limit",
         ]
         return any(keyword in lowered for keyword in keywords)

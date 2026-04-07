@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { RankingMarketCode, RealtimeRankingItem } from "../types";
 
 type RealtimeRankingSectionProps = {
@@ -56,6 +58,15 @@ function formatUpdatedAt(value: string | null): string {
   });
 }
 
+function buildTradeLink(symbol: string, market: RankingMarketCode, name: string): string {
+  const params = new URLSearchParams({
+    symbol,
+    market,
+    name,
+  });
+  return `/order/manual?${params.toString()}`;
+}
+
 export default function RealtimeRankingSection({
   market,
   items,
@@ -100,6 +111,7 @@ export default function RealtimeRankingSection({
                 <th>현재가</th>
                 <th>등락률</th>
                 <th>거래량</th>
+                <th>거래</th>
               </tr>
             </thead>
             <tbody>
@@ -107,8 +119,10 @@ export default function RealtimeRankingSection({
                 <tr key={`${market}-${item.symbol}`}>
                   <td className="ranking-rank">{item.rank}</td>
                   <td>
-                    <p className="ranking-name">{item.name}</p>
-                    <p className="ranking-symbol">{item.symbol}</p>
+                    <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-name-link">
+                      <p className="ranking-name">{item.name}</p>
+                      <p className="ranking-symbol">{item.symbol}</p>
+                    </Link>
                   </td>
                   <td>{formatPrice(item.price, item.currency)}</td>
                   <td>
@@ -117,6 +131,11 @@ export default function RealtimeRankingSection({
                     </span>
                   </td>
                   <td>{item.volume.toLocaleString("ko-KR")}</td>
+                  <td>
+                    <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-trade-link">
+                      매매
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
