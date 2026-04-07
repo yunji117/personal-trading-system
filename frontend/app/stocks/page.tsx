@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import DashboardShell from "../components/DashboardShell";
 import { RankingMarketCode, StockUniverseResponse } from "../stock/ranking/types";
@@ -14,6 +15,19 @@ const MARKET_TABS: Array<{ code: RankingMarketCode; label: string }> = [
   { code: "US", label: "미국" },
   { code: "HK", label: "홍콩" },
 ];
+
+function normalizeMarketCode(value: string | null): RankingMarketCode | null {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value.trim().toUpperCase();
+  if (normalized === "KR" || normalized === "US" || normalized === "HK") {
+    return normalized;
+  }
+
+  return null;
+}
 
 function parseErrorMessage(data: unknown, fallback: string): string {
   if (typeof data === "object" && data !== null) {
@@ -56,7 +70,12 @@ function buildTradeLink(symbol: string, market: RankingMarketCode, name: string)
 }
 
 export default function StocksPage() {
-  const [market, setMarket] = useState<RankingMarketCode>("KR");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const marketParam = normalizeMarketCode(searchParams.get("market"));
+
+  const [market, setMarket] = useState<RankingMarketCode>(marketParam ?? "KR");
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -66,6 +85,14 @@ export default function StocksPage() {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<StockUniverseResponse["items"]>([]);
   const [total, setTotal] = useState(0);
+
+  useEffect(() => {
+    const nextMarket = marketParam ?? "KR";
+    if (nextMarket !== market) {
+      setMarket(nextMarket);
+      setPage(1);
+    }
+  }, [market, marketParam]);
 
   useEffect(() => {
     let active = true;
@@ -102,6 +129,12 @@ export default function StocksPage() {
   }, [market, page, pageSize, query]);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / pageSize)), [pageSize, total]);
+
+  const updateMarketParam = (nextMarket: RankingMarketCode) => {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set("market", nextMarket);
+    router.replace(`${pathname}?${nextParams.toString()}`);
+  };
 
   const handleSearch = (event: FormEvent) => {
     event.preventDefault();
@@ -142,6 +175,7 @@ export default function StocksPage() {
               onClick={() => {
                 setMarket(tab.code);
                 setPage(1);
+                updateMarketParam(tab.code);
               }}
             >
               {tab.label}

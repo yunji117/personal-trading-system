@@ -1,15 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import ThemeToggleButton from "./ThemeToggleButton";
 
-const NAV_ITEMS = [
-  { href: "/stocks", label: "한국" },
-  { href: "/account/balance/us", label: "미국 계좌잔고" },
-  { href: "/order/manual", label: "수동 주문" },
-  { href: "/order/history", label: "주문내역" },
+type NavItem = {
+  href: string;
+  label: string;
+  basePath: string;
+  market?: "KR" | "US";
+};
+
+const NAV_ITEMS: NavItem[] = [
+  { href: "/stocks?market=KR", label: "한국", basePath: "/stocks", market: "KR" },
+  { href: "/stocks?market=US", label: "미국", basePath: "/stocks", market: "US" },
+  { href: "/account/balance", label: "계좌잔고", basePath: "/account/balance" },
+  { href: "/order/manual", label: "수동 주문", basePath: "/order/manual" },
+  { href: "/order/history", label: "주문내역", basePath: "/order/history" },
 ];
 
 type DashboardShellProps = {
@@ -21,6 +29,24 @@ type DashboardShellProps = {
 
 export default function DashboardShell({ title, description, actions, children }: DashboardShellProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const marketParam = (searchParams.get("market") ?? "").trim().toUpperCase();
+
+  const isNavActive = (item: NavItem): boolean => {
+    if (item.basePath !== pathname) {
+      return false;
+    }
+
+    if (!item.market) {
+      return true;
+    }
+
+    if (item.market === "KR") {
+      return marketParam === "" || marketParam === "KR";
+    }
+
+    return marketParam === item.market;
+  };
 
   return (
     <div className="dashboard-shell">
@@ -38,7 +64,7 @@ export default function DashboardShell({ title, description, actions, children }
         </div>
         <nav className="shell-nav" aria-label="Primary">
           {NAV_ITEMS.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = isNavActive(item);
             return (
               <Link key={item.href} href={item.href} className={isActive ? "nav-link nav-link-active" : "nav-link"}>
                 {item.label}
