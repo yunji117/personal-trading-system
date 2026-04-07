@@ -13,6 +13,7 @@ type NavItem = {
 };
 
 const NAV_ITEMS: NavItem[] = [
+  { href: "/", label: "홈", basePath: "/" },
   { href: "/stocks?market=KR", label: "한국", basePath: "/stocks", market: "KR" },
   { href: "/stocks?market=US", label: "미국", basePath: "/stocks", market: "US" },
   { href: "/account/balance", label: "계좌잔고", basePath: "/account/balance" },
