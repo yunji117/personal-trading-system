@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 import json
+from threading import Lock
 from urllib.error import URLError
 from urllib.request import urlopen
 from time import sleep
@@ -96,6 +97,10 @@ QUOTE_REQUEST_INTERVAL_SECONDS = 0.12
 UNIVERSE_CACHE_TTL_SECONDS = 60 * 60 * 6
 UNIVERSE_DISK_CACHE_TTL_SECONDS = 60 * 60 * 24
 PRICE_CACHE_TTL_SECONDS = 8
+UNIVERSE_LIVE_SORT_BATCH_SIZE = 40
+UNIVERSE_LIVE_SORT_REFRESH_COOLDOWN_SECONDS = 1.0
+UNIVERSE_LIVE_SORT_SKIP_REFRESH_SECONDS = 30
+UNIVERSE_LIVE_SORT_PRICE_MAX_AGE_SECONDS = 60 * 15
 
 KR_MASTER_SOURCES: list[KRMasterSource] = [
     KRMasterSource(
@@ -122,6 +127,16 @@ class RealStockService:
         self._ranking_cache: dict[StockMarketCode, tuple[datetime, StockRankingResponse]] = {}
         self._universe_cache: dict[StockMarketCode, tuple[datetime, list[StockUniverseItemResponse]]] = {}
         self._price_cache: dict[str, tuple[datetime, StockPriceResponse]] = {}
+        self._market_request_symbol_map: dict[StockMarketCode, dict[str, str]] = {
+            market: {
+                item.display_symbol.upper(): item.request_symbol
+                for item in symbols
+            }
+            for market, symbols in REALTIME_MARKET_UNIVERSE.items()
+        }
+        self._universe_live_sort_cursor: dict[StockMarketCode, int] = {market: 0 for market in REALTIME_MARKET_UNIVERSE}
+        self._universe_live_sort_refreshed_at: dict[StockMarketCode, datetime] = {}
+        self._universe_live_sort_lock = Lock()
 
     def get_price(self, symbol: str) -> StockPriceResponse:
         normalized_symbol = symbol.strip().upper()
@@ -245,6 +260,16 @@ class RealStockService:
         lowered_query = normalized_query.lower()
 
         all_items = self._get_market_universe(normalized_market)
+        if include_live_prices and normalized_sort != "NONE":
+            self._refresh_universe_live_sort_batch(
+                market=normalized_market,
+                items=all_items,
+            )
+            all_items = self._merge_universe_items_with_cached_live_prices(
+                market=normalized_market,
+                items=all_items,
+            )
+
         if lowered_query:
             filtered_items = [
                 item
@@ -265,7 +290,7 @@ class RealStockService:
         end_index = start_index + page_size
         page_items = filtered_items[start_index:end_index]
 
-        if include_live_prices:
+        if include_live_prices and normalized_sort == "NONE":
             page_items = self._enrich_universe_page_with_live_prices(
                 market=normalized_market,
                 items=page_items,
@@ -323,6 +348,87 @@ class RealStockService:
         self._universe_cache[market] = (datetime.now(tz=timezone.utc), fallback_items)
         return fallback_items
 
+    def _refresh_universe_live_sort_batch(
+        self,
+        *,
+        market: StockMarketCode,
+        items: list[StockUniverseItemResponse],
+    ) -> None:
+        if not items:
+            return
+
+        now = datetime.now(tz=timezone.utc)
+        with self._universe_live_sort_lock:
+            last_refreshed_at = self._universe_live_sort_refreshed_at.get(market)
+            if last_refreshed_at is not None:
+                elapsed = (now - last_refreshed_at).total_seconds()
+                if elapsed < UNIVERSE_LIVE_SORT_REFRESH_COOLDOWN_SECONDS:
+                    return
+
+            total_count = len(items)
+            batch_size = min(UNIVERSE_LIVE_SORT_BATCH_SIZE, total_count)
+            start_index = self._universe_live_sort_cursor.get(market, 0) % total_count
+            batch_indexes = [
+                (start_index + offset) % total_count
+                for offset in range(batch_size)
+            ]
+            self._universe_live_sort_cursor[market] = (start_index + batch_size) % total_count
+            self._universe_live_sort_refreshed_at[market] = now
+
+        for position, item_index in enumerate(batch_indexes):
+            item = items[item_index]
+            quote_symbol = self._resolve_universe_quote_symbol(
+                market=market,
+                display_symbol=item.symbol,
+            )
+
+            if self._has_recent_raw_cached_price(quote_symbol):
+                continue
+
+            try:
+                self.get_price(quote_symbol)
+            except (ValueError, RuntimeError):
+                continue
+
+            if position < len(batch_indexes) - 1:
+                sleep(QUOTE_REQUEST_INTERVAL_SECONDS)
+
+    def _merge_universe_items_with_cached_live_prices(
+        self,
+        *,
+        market: StockMarketCode,
+        items: list[StockUniverseItemResponse],
+    ) -> list[StockUniverseItemResponse]:
+        if not items:
+            return items
+
+        now = datetime.now(tz=timezone.utc)
+        merged_items: list[StockUniverseItemResponse] = []
+        for item in items:
+            quote_symbol = self._resolve_universe_quote_symbol(
+                market=market,
+                display_symbol=item.symbol,
+            )
+            cache_entry = self._price_cache.get(quote_symbol) or self._price_cache.get(item.symbol.upper())
+
+            live_price: Optional[float] = item.price
+            if cache_entry is not None:
+                cached_at, cached_response = cache_entry
+                age_seconds = (now - cached_at).total_seconds()
+                if age_seconds <= UNIVERSE_LIVE_SORT_PRICE_MAX_AGE_SECONDS:
+                    live_price = float(cached_response.price)
+
+            merged_items.append(
+                item.model_copy(
+                    update={
+                        "price": live_price,
+                        "currency": MARKET_CURRENCY[market],
+                    }
+                )
+            )
+
+        return merged_items
+
     def _enrich_universe_page_with_live_prices(
         self,
         *,
@@ -332,14 +438,13 @@ class RealStockService:
         if not items:
             return items
 
-        request_symbol_map = {
-            item.display_symbol.upper(): item.request_symbol
-            for item in REALTIME_MARKET_UNIVERSE[market]
-        }
         enriched_items: list[StockUniverseItemResponse] = []
 
         for index, item in enumerate(items):
-            quote_symbol = request_symbol_map.get(item.symbol.upper(), item.symbol.upper())
+            quote_symbol = self._resolve_universe_quote_symbol(
+                market=market,
+                display_symbol=item.symbol,
+            )
             had_cached_price = self._get_cached_price(quote_symbol) is not None
 
             live_price: Optional[float] = item.price
@@ -362,6 +467,30 @@ class RealStockService:
                 sleep(QUOTE_REQUEST_INTERVAL_SECONDS)
 
         return enriched_items
+
+    def _resolve_universe_quote_symbol(
+        self,
+        *,
+        market: StockMarketCode,
+        display_symbol: str,
+    ) -> str:
+        normalized_symbol = display_symbol.strip().upper()
+        mapped = self._market_request_symbol_map[market].get(normalized_symbol)
+        if mapped is not None:
+            return mapped
+
+        if market == "HK" and normalized_symbol.isdigit():
+            return f"HKS:{normalized_symbol}"
+        return normalized_symbol
+
+    def _has_recent_raw_cached_price(self, symbol: str) -> bool:
+        cache_entry = self._price_cache.get(symbol)
+        if cache_entry is None:
+            return False
+
+        cached_at, _ = cache_entry
+        age_seconds = (datetime.now(tz=timezone.utc) - cached_at).total_seconds()
+        return age_seconds <= UNIVERSE_LIVE_SORT_SKIP_REFRESH_SECONDS
 
     def _get_cached_universe(self, market: StockMarketCode) -> Optional[list[StockUniverseItemResponse]]:
         cache_entry = self._universe_cache.get(market)
