@@ -2,6 +2,8 @@ import { OrderHistoryItem } from "../types";
 
 type OrderHistoryTableProps = {
   orders: OrderHistoryItem[];
+  favoriteSymbols?: Set<string>;
+  onToggleFavoriteSymbol?: (symbol: string) => void;
 };
 
 function formatNumber(value: number): string {
@@ -38,7 +40,19 @@ function getStatusClass(status: string): string {
   return "status-pill status-default";
 }
 
-export default function OrderHistoryTable({ orders }: OrderHistoryTableProps) {
+function normalizeSymbol(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+const EMPTY_FAVORITE_SYMBOLS = new Set<string>();
+
+export default function OrderHistoryTable({
+  orders,
+  favoriteSymbols = EMPTY_FAVORITE_SYMBOLS,
+  onToggleFavoriteSymbol,
+}: OrderHistoryTableProps) {
+  const canToggleFavorite = typeof onToggleFavoriteSymbol === "function";
+
   if (orders.length === 0) {
     return <p className="muted">주문 내역이 없습니다.</p>;
   }
@@ -56,23 +70,46 @@ export default function OrderHistoryTable({ orders }: OrderHistoryTableProps) {
             <th>상태</th>
             <th>메시지</th>
             <th>주문 시간</th>
+            {canToggleFavorite ? <th className="order-favorite-header">즐겨찾기</th> : null}
           </tr>
         </thead>
         <tbody>
-          {orders.map((order) => (
-            <tr key={order.order_id}>
-              <td>{order.order_id}</td>
-              <td>{order.symbol}</td>
-              <td>{order.order_type}</td>
-              <td>{formatNumber(order.quantity)}</td>
-              <td>{formatNumber(order.price)}</td>
-              <td>
-                <span className={getStatusClass(order.status)}>{order.status.toUpperCase()}</span>
-              </td>
-              <td>{order.message}</td>
-              <td>{formatDate(order.created_at)}</td>
-            </tr>
-          ))}
+          {orders.map((order) => {
+            const normalizedSymbol = normalizeSymbol(order.symbol);
+            const isFavorite = favoriteSymbols.has(normalizedSymbol);
+
+            return (
+              <tr key={order.order_id}>
+                <td>{order.order_id}</td>
+                <td>{order.symbol}</td>
+                <td>{order.order_type}</td>
+                <td>{formatNumber(order.quantity)}</td>
+                <td>{formatNumber(order.price)}</td>
+                <td>
+                  <span className={getStatusClass(order.status)}>{order.status.toUpperCase()}</span>
+                </td>
+                <td>{order.message}</td>
+                <td>{formatDate(order.created_at)}</td>
+                {canToggleFavorite ? (
+                  <td className="order-favorite-cell">
+                    <button
+                      type="button"
+                      className={isFavorite ? "order-favorite-button order-favorite-button-active" : "order-favorite-button"}
+                      aria-pressed={isFavorite}
+                      aria-label={
+                        isFavorite
+                          ? `${order.symbol} 즐겨찾기 해제`
+                          : `${order.symbol} 즐겨찾기에 추가`
+                      }
+                      onClick={() => onToggleFavoriteSymbol?.(order.symbol)}
+                    >
+                      {isFavorite ? "★" : "☆"}
+                    </button>
+                  </td>
+                ) : null}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

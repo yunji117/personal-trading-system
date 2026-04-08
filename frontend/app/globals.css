@@ -665,6 +665,17 @@ a:hover {
   border-color: color-mix(in srgb, var(--primary) 62%, var(--border));
 }
 
+.order-history-action-secondary {
+  background: color-mix(in srgb, var(--surface-soft) 88%, transparent);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.order-history-action-secondary:hover {
+  background: color-mix(in srgb, var(--surface-soft) 98%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 62%, var(--border));
+}
+
 .trade-warning {
   margin: 0 0 0.85rem;
   border: 1px solid color-mix(in srgb, var(--warning) 42%, var(--border));
@@ -681,6 +692,41 @@ a:hover {
   grid-template-columns: 1fr auto;
   gap: 0.55rem;
   margin-bottom: 0.9rem;
+}
+
+.order-favorite-list {
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 80%, transparent);
+  padding: 0.72rem;
+  margin-bottom: 0.8rem;
+}
+
+.order-favorite-list-title {
+  margin: 0 0 0.5rem;
+  color: var(--text-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.order-favorite-chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.46rem;
+}
+
+.order-favorite-chip {
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface-soft));
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+  border-radius: 999px;
+  padding: 0.28rem 0.62rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.order-favorite-chip:hover {
+  background: color-mix(in srgb, var(--warning) 18%, var(--surface-soft));
 }
 
 .lookup-result {
@@ -760,6 +806,37 @@ a:hover {
 .order-history-table td:nth-child(4),
 .order-history-table td:nth-child(5) {
   text-align: right;
+}
+
+.order-favorite-header,
+.order-favorite-cell {
+  text-align: center !important;
+  width: 86px;
+}
+
+.order-favorite-button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-soft) 90%, transparent);
+  color: var(--text-soft);
+  font-size: 0.94rem;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.order-favorite-button:hover {
+  border-color: color-mix(in srgb, var(--warning) 65%, var(--border));
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface-soft));
+}
+
+.order-favorite-button-active {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 55%, var(--border));
+  background: color-mix(in srgb, var(--warning) 18%, var(--surface-soft));
 }
 
 .status-pill {
