@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import DashboardShell from "../../components/DashboardShell";
+import { useFavoriteSymbols } from "../../hooks/useFavoriteSymbols";
 import OrderHistoryTable from "./components/OrderHistoryTable";
 import { OrderHistoryResponse } from "./types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-const ORDER_HISTORY_FAVORITES_STORAGE_KEY = "order-history.favorite-symbols";
 
 function getErrorMessage(data: unknown): string {
   if (typeof data === "object" && data !== null) {
@@ -23,40 +23,12 @@ function getErrorMessage(data: unknown): string {
   return "주문 내역 조회 중 오류가 발생했습니다.";
 }
 
-function normalizeSymbol(value: string): string {
-  return value.trim().toUpperCase();
-}
-
-function parseFavoriteSymbols(raw: string | null): string[] {
-  if (!raw) {
-    return [];
-  }
-
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    const normalized = parsed
-      .filter((item): item is string => typeof item === "string")
-      .map((item) => normalizeSymbol(item))
-      .filter((item) => item.length > 0);
-
-    return Array.from(new Set(normalized));
-  } catch {
-    return [];
-  }
-}
-
 export default function OrderHistoryPage() {
   const [orders, setOrders] = useState<OrderHistoryResponse["orders"]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [favoriteSymbols, setFavoriteSymbols] = useState<string[]>([]);
-  const [favoriteSymbolsReady, setFavoriteSymbolsReady] = useState(false);
   const [showFavoriteList, setShowFavoriteList] = useState(false);
-  const favoriteSymbolSet = useMemo(() => new Set(favoriteSymbols), [favoriteSymbols]);
+  const { favoriteSymbols, favoriteSymbolSet, toggleFavoriteSymbol } = useFavoriteSymbols();
 
   const loadOrderHistory = async () => {
     setLoading(true);
@@ -83,31 +55,6 @@ export default function OrderHistoryPage() {
   useEffect(() => {
     void loadOrderHistory();
   }, []);
-
-  useEffect(() => {
-    const stored = window.localStorage.getItem(ORDER_HISTORY_FAVORITES_STORAGE_KEY);
-    setFavoriteSymbols(parseFavoriteSymbols(stored));
-    setFavoriteSymbolsReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!favoriteSymbolsReady) {
-      return;
-    }
-
-    window.localStorage.setItem(ORDER_HISTORY_FAVORITES_STORAGE_KEY, JSON.stringify(favoriteSymbols));
-  }, [favoriteSymbols, favoriteSymbolsReady]);
-
-  const toggleFavoriteSymbol = (symbol: string) => {
-    const normalized = normalizeSymbol(symbol);
-    if (!normalized) {
-      return;
-    }
-
-    setFavoriteSymbols((previous) =>
-      previous.includes(normalized) ? previous.filter((item) => item !== normalized) : [...previous, normalized],
-    );
-  };
 
   return (
     <DashboardShell

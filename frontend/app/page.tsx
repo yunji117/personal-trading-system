@@ -7,6 +7,7 @@ import HoldingsTable from "./account/balance/components/HoldingsTable";
 import SummaryCard from "./account/balance/components/SummaryCard";
 import { AccountBalanceResponse } from "./account/balance/types";
 import DashboardShell from "./components/DashboardShell";
+import { useFavoriteSymbols } from "./hooks/useFavoriteSymbols";
 import OrderHistoryTable from "./order/history/components/OrderHistoryTable";
 import { OrderHistoryItem, OrderHistoryResponse } from "./order/history/types";
 import PriceTopSection from "./stock/price-top/components/PriceTopSection";
@@ -134,6 +135,7 @@ export default function HomePage() {
   const [priceTopLoading, setPriceTopLoading] = useState(true);
   const [priceTopError, setPriceTopError] = useState<string | null>(null);
   const [priceTopUpdatedAt, setPriceTopUpdatedAt] = useState<string | null>(null);
+  const { favoriteSymbolSet, toggleFavoriteSymbol } = useFavoriteSymbols();
 
   const recentOrders = useMemo(
     () =>
@@ -321,6 +323,8 @@ export default function HomePage() {
         error={rankingError}
         updatedAt={rankingUpdatedAt}
         onChangeMarket={setRankingMarket}
+        favoriteSymbols={favoriteSymbolSet}
+        onToggleFavoriteSymbol={toggleFavoriteSymbol}
       />
 
       <PriceTopSection
@@ -332,6 +336,8 @@ export default function HomePage() {
         updatedAt={priceTopUpdatedAt}
         onChangeMarket={setPriceTopMarket}
         onChangeSort={setPriceTopSort}
+        favoriteSymbols={favoriteSymbolSet}
+        onToggleFavoriteSymbol={toggleFavoriteSymbol}
       />
 
       <section className="panel">
@@ -382,7 +388,11 @@ export default function HomePage() {
             <h2 className="panel-title">최근 주문 내역</h2>
             <Link href="/order/history">전체 보기</Link>
           </div>
-          <OrderHistoryTable orders={recentOrders} />
+          <OrderHistoryTable
+            orders={recentOrders}
+            favoriteSymbols={favoriteSymbolSet}
+            onToggleFavoriteSymbol={toggleFavoriteSymbol}
+          />
         </section>
       </div>
 
@@ -391,7 +401,11 @@ export default function HomePage() {
           <h2 className="panel-title">보유 종목</h2>
           <Link href="/account/balance">상세 보기</Link>
         </div>
-        <HoldingsTable holdings={account?.holdings ?? []} />
+        <HoldingsTable
+          holdings={account?.holdings ?? []}
+          favoriteSymbols={favoriteSymbolSet}
+          onToggleFavoriteSymbol={toggleFavoriteSymbol}
+        />
       </section>
     </DashboardShell>
   );

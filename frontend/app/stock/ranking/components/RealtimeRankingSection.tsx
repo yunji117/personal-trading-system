@@ -9,6 +9,8 @@ type RealtimeRankingSectionProps = {
   error: string | null;
   updatedAt: string | null;
   onChangeMarket: (market: RankingMarketCode) => void;
+  favoriteSymbols: Set<string>;
+  onToggleFavoriteSymbol: (symbol: string, name?: string) => void;
 };
 
 const RANKING_MARKET_TABS: Array<{ code: RankingMarketCode; label: string }> = [
@@ -74,6 +76,8 @@ export default function RealtimeRankingSection({
   error,
   updatedAt,
   onChangeMarket,
+  favoriteSymbols,
+  onToggleFavoriteSymbol,
 }: RealtimeRankingSectionProps) {
   return (
     <section className="panel">
@@ -115,29 +119,49 @@ export default function RealtimeRankingSection({
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
-                <tr key={`${market}-${item.symbol}`}>
-                  <td className="ranking-rank">{item.rank}</td>
-                  <td>
-                    <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-name-link">
-                      <p className="ranking-name">{item.name}</p>
-                      <p className="ranking-symbol">{item.symbol}</p>
-                    </Link>
-                  </td>
-                  <td>{formatPrice(item.price, item.currency)}</td>
-                  <td>
-                    <span className={getChangeClassName(item.change_rate)}>
-                      {formatChangeRate(item.change_rate)}
-                    </span>
-                  </td>
-                  <td>{item.volume.toLocaleString("ko-KR")}</td>
-                  <td>
-                    <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-trade-link">
-                      매매
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+              {items.map((item) => {
+                const normalizedSymbol = item.symbol.toUpperCase();
+                const isFavorite = favoriteSymbols.has(normalizedSymbol);
+
+                return (
+                  <tr key={`${market}-${item.symbol}`}>
+                    <td className="ranking-rank">{item.rank}</td>
+                    <td>
+                      <div className="stock-name-cell">
+                        <button
+                          type="button"
+                          className={
+                            isFavorite
+                              ? "order-favorite-button order-symbol-star-button order-favorite-button-active"
+                              : "order-favorite-button order-symbol-star-button"
+                          }
+                          aria-pressed={isFavorite}
+                          aria-label={isFavorite ? `${item.symbol} 즐겨찾기 해제` : `${item.symbol} 즐겨찾기에 추가`}
+                          onClick={() => onToggleFavoriteSymbol(item.symbol, item.name)}
+                        >
+                          {isFavorite ? "★" : "☆"}
+                        </button>
+                        <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-name-link">
+                          <p className="ranking-name">{item.name}</p>
+                          <p className="ranking-symbol">{item.symbol}</p>
+                        </Link>
+                      </div>
+                    </td>
+                    <td>{formatPrice(item.price, item.currency)}</td>
+                    <td>
+                      <span className={getChangeClassName(item.change_rate)}>
+                        {formatChangeRate(item.change_rate)}
+                      </span>
+                    </td>
+                    <td>{item.volume.toLocaleString("ko-KR")}</td>
+                    <td>
+                      <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-trade-link">
+                        매매
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -1,39 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import DashboardShell from "../components/DashboardShell";
+import { useFavoriteSymbols } from "../hooks/useFavoriteSymbols";
 
 type MarketCode = "KR" | "US" | "HK";
+type StockUniverseItem = {
+  symbol: string;
+  name: string;
+};
+type StockUniverseResponse = {
+  items: StockUniverseItem[];
+};
 
-const FAVORITES_STORAGE_KEY = "order-history.favorite-symbols";
-
-function normalizeSymbol(value: string): string {
-  return value.trim().toUpperCase();
-}
-
-function parseFavoriteSymbols(raw: string | null): string[] {
-  if (!raw) {
-    return [];
-  }
-
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    const normalized = parsed
-      .filter((item): item is string => typeof item === "string")
-      .map((item) => normalizeSymbol(item))
-      .filter((item) => item.length > 0);
-
-    return Array.from(new Set(normalized));
-  } catch {
-    return [];
-  }
-}
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 function inferMarketCode(symbol: string): MarketCode {
   if (/^\d{6}$/.test(symbol)) {
@@ -64,48 +46,83 @@ function buildTradeLink(symbol: string, market: MarketCode): string {
   return `/order/manual?${params.toString()}`;
 }
 
-export default function FavoritesPage() {
-  const [favoriteSymbols, setFavoriteSymbols] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
+async function fetchSymbolName(symbol: string, market: MarketCode): Promise<string | null> {
+  const url = `${API_BASE_URL}/api/stock/universe?market=${encodeURIComponent(
+    market,
+  )}&sort=NONE&query=${encodeURIComponent(symbol)}&page=1&page_size=20&live_price=false`;
 
-  useEffect(() => {
-    const stored = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-    setFavoriteSymbols(parseFavoriteSymbols(stored));
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!ready) {
-      return;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      return null;
     }
 
-    window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteSymbols));
-  }, [favoriteSymbols, ready]);
+    const data = (await response.json()) as StockUniverseResponse;
+    const exact = data.items.find((item) => item.symbol.toUpperCase() === symbol.toUpperCase());
+    if (exact?.name) {
+      return exact.name;
+    }
+
+    if (data.items[0]?.name) {
+      return data.items[0].name;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export default function FavoritesPage() {
+  const {
+    favoriteSymbols,
+    favoriteSymbolNames,
+    removeFavoriteSymbol,
+    clearFavoriteSymbols,
+    setFavoriteSymbolName,
+  } = useFavoriteSymbols();
 
   const items = useMemo(
     () =>
       favoriteSymbols.map((symbol) => ({
         symbol,
         market: inferMarketCode(symbol),
+        name: favoriteSymbolNames[symbol] ?? "",
       })),
-    [favoriteSymbols],
+    [favoriteSymbolNames, favoriteSymbols],
   );
 
-  const removeFavorite = (symbol: string) => {
-    setFavoriteSymbols((previous) => previous.filter((item) => item !== symbol));
-  };
+  useEffect(() => {
+    const missingNameItems = items.filter((item) => item.name.length === 0);
+    if (missingNameItems.length === 0) {
+      return;
+    }
+
+    let active = true;
+    void (async () => {
+      for (const item of missingNameItems) {
+        const resolved = await fetchSymbolName(item.symbol, item.market);
+        if (!active) {
+          return;
+        }
+
+        if (resolved) {
+          setFavoriteSymbolName(item.symbol, resolved);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [items, setFavoriteSymbolName]);
 
   return (
     <DashboardShell
       title="즐겨찾기"
-      description="주문 내역에서 별표한 종목을 모아보고 바로 매매 화면으로 이동할 수 있습니다."
+      description="종목 리스트에서 별표한 종목을 모아보고 바로 매매 화면으로 이동할 수 있습니다."
       actions={
         favoriteSymbols.length > 0 ? (
-          <button
-            type="button"
-            className="order-history-action-secondary"
-            onClick={() => setFavoriteSymbols([])}
-          >
+          <button type="button" className="order-history-action-secondary" onClick={clearFavoriteSymbols}>
             전체 삭제
           </button>
         ) : null
@@ -124,6 +141,7 @@ export default function FavoritesPage() {
             <table className="order-history-table">
               <thead>
                 <tr>
+                  <th>종목명</th>
                   <th>종목코드</th>
                   <th>시장</th>
                   <th>거래</th>
@@ -133,6 +151,7 @@ export default function FavoritesPage() {
               <tbody>
                 {items.map((item) => (
                   <tr key={item.symbol}>
+                    <td>{item.name || "-"}</td>
                     <td>{item.symbol}</td>
                     <td>{marketLabel(item.market)}</td>
                     <td>
@@ -145,7 +164,7 @@ export default function FavoritesPage() {
                         type="button"
                         className="order-favorite-button order-favorite-button-active"
                         aria-label={`${item.symbol} 즐겨찾기에서 제거`}
-                        onClick={() => removeFavorite(item.symbol)}
+                        onClick={() => removeFavoriteSymbol(item.symbol)}
                       >
                         ★
                       </button>

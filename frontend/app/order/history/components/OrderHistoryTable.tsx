@@ -70,7 +70,6 @@ export default function OrderHistoryTable({
             <th>상태</th>
             <th>메시지</th>
             <th>주문 시간</th>
-            {canToggleFavorite ? <th className="order-favorite-header">즐겨찾기</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -81,20 +80,15 @@ export default function OrderHistoryTable({
             return (
               <tr key={order.order_id}>
                 <td>{order.order_id}</td>
-                <td>{order.symbol}</td>
-                <td>{order.order_type}</td>
-                <td>{formatNumber(order.quantity)}</td>
-                <td>{formatNumber(order.price)}</td>
-                <td>
-                  <span className={getStatusClass(order.status)}>{order.status.toUpperCase()}</span>
-                </td>
-                <td>{order.message}</td>
-                <td>{formatDate(order.created_at)}</td>
-                {canToggleFavorite ? (
-                  <td className="order-favorite-cell">
+                <td className="order-symbol-cell">
+                  {canToggleFavorite ? (
                     <button
                       type="button"
-                      className={isFavorite ? "order-favorite-button order-favorite-button-active" : "order-favorite-button"}
+                      className={
+                        isFavorite
+                          ? "order-favorite-button order-symbol-star-button order-favorite-button-active"
+                          : "order-favorite-button order-symbol-star-button"
+                      }
                       aria-pressed={isFavorite}
                       aria-label={
                         isFavorite
@@ -105,8 +99,21 @@ export default function OrderHistoryTable({
                     >
                       {isFavorite ? "★" : "☆"}
                     </button>
-                  </td>
-                ) : null}
+                  ) : (
+                    <span className="order-symbol-star" aria-hidden="true">
+                      ☆
+                    </span>
+                  )}
+                  <span>{order.symbol}</span>
+                </td>
+                <td>{order.order_type}</td>
+                <td>{formatNumber(order.quantity)}</td>
+                <td>{formatNumber(order.price)}</td>
+                <td>
+                  <span className={getStatusClass(order.status)}>{order.status.toUpperCase()}</span>
+                </td>
+                <td>{order.message}</td>
+                <td>{formatDate(order.created_at)}</td>
               </tr>
             );
           })}

@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import DashboardShell from "../components/DashboardShell";
+import { useFavoriteSymbols } from "../hooks/useFavoriteSymbols";
 import { RankingMarketCode, StockUniverseResponse, UniverseSortOrder } from "../stock/ranking/types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
@@ -90,6 +91,7 @@ export default function StocksPage() {
   const [items, setItems] = useState<StockUniverseResponse["items"]>([]);
   const [total, setTotal] = useState(0);
   const [priceSortOrder, setPriceSortOrder] = useState<UniverseSortOrder>("NONE");
+  const { favoriteSymbolSet, toggleFavoriteSymbol } = useFavoriteSymbols();
 
   useEffect(() => {
     const nextMarket = marketParam ?? "KR";
@@ -284,21 +286,41 @@ export default function StocksPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item, index) => (
-                  <tr key={`${market}-${item.symbol}-${index}`}>
-                    <td className="ranking-rank">{((page - 1) * pageSize + index + 1).toLocaleString("ko-KR")}</td>
-                    <td>
-                      <p className="ranking-name">{item.name}</p>
-                    </td>
-                    <td className="stock-code-cell">{item.symbol}</td>
-                    <td className="stock-price-cell">{formatPriceByMarket(item.price, item.currency)}</td>
-                    <td>
-                      <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-trade-link">
-                        매매
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {items.map((item, index) => {
+                  const normalizedSymbol = item.symbol.toUpperCase();
+                  const isFavorite = favoriteSymbolSet.has(normalizedSymbol);
+
+                  return (
+                    <tr key={`${market}-${item.symbol}-${index}`}>
+                      <td className="ranking-rank">{((page - 1) * pageSize + index + 1).toLocaleString("ko-KR")}</td>
+                      <td>
+                        <div className="stock-name-cell">
+                          <button
+                            type="button"
+                            className={
+                              isFavorite
+                                ? "order-favorite-button order-symbol-star-button order-favorite-button-active"
+                                : "order-favorite-button order-symbol-star-button"
+                            }
+                            aria-pressed={isFavorite}
+                            aria-label={isFavorite ? `${item.symbol} 즐겨찾기 해제` : `${item.symbol} 즐겨찾기에 추가`}
+                            onClick={() => toggleFavoriteSymbol(item.symbol, item.name)}
+                          >
+                            {isFavorite ? "★" : "☆"}
+                          </button>
+                          <p className="ranking-name">{item.name}</p>
+                        </div>
+                      </td>
+                      <td className="stock-code-cell">{item.symbol}</td>
+                      <td className="stock-price-cell">{formatPriceByMarket(item.price, item.currency)}</td>
+                      <td>
+                        <Link href={buildTradeLink(item.symbol, market, item.name)} className="ranking-trade-link">
+                          매매
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

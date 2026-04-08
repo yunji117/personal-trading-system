@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import DashboardShell from "../../components/DashboardShell";
+import { useFavoriteSymbols } from "../../hooks/useFavoriteSymbols";
 import HoldingsTable from "./components/HoldingsTable";
 import SummaryCard from "./components/SummaryCard";
 import { AccountBalanceResponse } from "./types";
@@ -13,6 +14,7 @@ export default function AccountBalancePage() {
   const [data, setData] = useState<AccountBalanceResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { favoriteSymbolSet, toggleFavoriteSymbol } = useFavoriteSymbols();
 
   const loadBalance = async () => {
     setLoading(true);
@@ -75,7 +77,11 @@ export default function AccountBalancePage() {
             <div className="panel-header">
               <h2 className="panel-title">보유 종목</h2>
             </div>
-            <HoldingsTable holdings={data.holdings} />
+            <HoldingsTable
+              holdings={data.holdings}
+              favoriteSymbols={favoriteSymbolSet}
+              onToggleFavoriteSymbol={toggleFavoriteSymbol}
+            />
           </section>
         </>
       ) : null}
