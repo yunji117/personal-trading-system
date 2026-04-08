@@ -74,6 +74,7 @@ def get_stock_universe(
     query: str = Query("", min_length=0, max_length=60, description="Search text for symbol or name"),
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(30, ge=1, le=100, description="Page size"),
+    live_price: bool = Query(False, description="When true, enrich page items with live quote prices."),
 ) -> StockUniverseResponse:
     normalized_market = market.strip().upper()
     normalized_sort = sort.strip().upper()
@@ -85,6 +86,7 @@ def get_stock_universe(
             query=query,
             page=page,
             page_size=page_size,
+            include_live_prices=live_price,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None

@@ -227,7 +227,15 @@ class RealStockService:
             ],
         )
 
-    def get_universe(self, market: str, sort: str, query: str, page: int, page_size: int) -> StockUniverseResponse:
+    def get_universe(
+        self,
+        market: str,
+        sort: str,
+        query: str,
+        page: int,
+        page_size: int,
+        include_live_prices: bool = False,
+    ) -> StockUniverseResponse:
         normalized_market = self._normalize_market(market)
         normalized_sort = sort.strip().upper()
         if normalized_sort not in {"NONE", "LOW", "HIGH"}:
@@ -255,6 +263,13 @@ class RealStockService:
         total = len(filtered_items)
         start_index = (page - 1) * page_size
         end_index = start_index + page_size
+        page_items = filtered_items[start_index:end_index]
+
+        if include_live_prices:
+            page_items = self._enrich_universe_page_with_live_prices(
+                market=normalized_market,
+                items=page_items,
+            )
 
         return StockUniverseResponse(
             market=normalized_market,
@@ -263,7 +278,7 @@ class RealStockService:
             page=page,
             page_size=page_size,
             total=total,
-            items=filtered_items[start_index:end_index],
+            items=page_items,
         )
 
     def _get_market_universe(self, market: StockMarketCode) -> list[StockUniverseItemResponse]:
@@ -307,6 +322,46 @@ class RealStockService:
         ]
         self._universe_cache[market] = (datetime.now(tz=timezone.utc), fallback_items)
         return fallback_items
+
+    def _enrich_universe_page_with_live_prices(
+        self,
+        *,
+        market: StockMarketCode,
+        items: list[StockUniverseItemResponse],
+    ) -> list[StockUniverseItemResponse]:
+        if not items:
+            return items
+
+        request_symbol_map = {
+            item.display_symbol.upper(): item.request_symbol
+            for item in REALTIME_MARKET_UNIVERSE[market]
+        }
+        enriched_items: list[StockUniverseItemResponse] = []
+
+        for index, item in enumerate(items):
+            quote_symbol = request_symbol_map.get(item.symbol.upper(), item.symbol.upper())
+            had_cached_price = self._get_cached_price(quote_symbol) is not None
+
+            live_price: Optional[float] = item.price
+            try:
+                price_response = self.get_price(quote_symbol)
+                live_price = float(price_response.price)
+            except (ValueError, RuntimeError):
+                live_price = item.price
+
+            enriched_items.append(
+                item.model_copy(
+                    update={
+                        "price": live_price,
+                        "currency": MARKET_CURRENCY[market],
+                    }
+                )
+            )
+
+            if not had_cached_price and index < len(items) - 1:
+                sleep(QUOTE_REQUEST_INTERVAL_SECONDS)
+
+        return enriched_items
 
     def _get_cached_universe(self, market: StockMarketCode) -> Optional[list[StockUniverseItemResponse]]:
         cache_entry = self._universe_cache.get(market)

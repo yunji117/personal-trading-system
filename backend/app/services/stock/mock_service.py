@@ -150,7 +150,15 @@ class MockStockService:
             ],
         )
 
-    def get_universe(self, market: str, sort: str, query: str, page: int, page_size: int) -> StockUniverseResponse:
+    def get_universe(
+        self,
+        market: str,
+        sort: str,
+        query: str,
+        page: int,
+        page_size: int,
+        include_live_prices: bool = False,
+    ) -> StockUniverseResponse:
         normalized_market = normalize_market_code(market)
         normalized_sort = sort.strip().upper()
         if normalized_sort not in {"NONE", "LOW", "HIGH"}:

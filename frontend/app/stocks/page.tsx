@@ -47,10 +47,13 @@ async function fetchUniverse(
   query: string,
   page: number,
   pageSize: number,
+  includeLivePrice: boolean,
 ): Promise<StockUniverseResponse> {
   const url = `${API_BASE_URL}/api/stock/universe?market=${encodeURIComponent(market)}&sort=${encodeURIComponent(
     sort,
-  )}&query=${encodeURIComponent(query)}&page=${page}&page_size=${pageSize}`;
+  )}&query=${encodeURIComponent(query)}&page=${page}&page_size=${pageSize}&live_price=${
+    includeLivePrice ? "true" : "false"
+  }`;
   const response = await fetch(url);
   const data: unknown = await response.json();
 
@@ -102,7 +105,7 @@ export default function StocksPage() {
 
     void (async () => {
       try {
-        const result = await fetchUniverse(market, priceSortOrder, query, page, pageSize);
+        const result = await fetchUniverse(market, priceSortOrder, query, page, pageSize, true);
         if (!active) {
           return;
         }
