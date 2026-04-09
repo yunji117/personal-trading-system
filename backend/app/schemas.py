@@ -8,6 +8,10 @@ from pydantic import BaseModel, Field
 class StockPriceResponse(BaseModel):
     symbol: str
     price: int
+    previous_close: Optional[float] = None
+    change: Optional[float] = None
+    change_rate: Optional[float] = None
+    currency: Optional[StockCurrencyCode] = None
 
 
 StockMarketCode = Literal["KR", "US", "HK"]

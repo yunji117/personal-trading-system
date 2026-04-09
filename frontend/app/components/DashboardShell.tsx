@@ -17,7 +17,6 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/stocks?market=KR", label: "한국", basePath: "/stocks", market: "KR" },
   { href: "/stocks?market=US", label: "미국", basePath: "/stocks", market: "US" },
   { href: "/account/balance", label: "계좌잔고", basePath: "/account/balance" },
-  { href: "/order/manual", label: "수동 주문", basePath: "/order/manual" },
   { href: "/order/history", label: "주문 내역", basePath: "/order/history" },
   { href: "/favorites", label: "즐겨찾기", basePath: "/favorites" },
 ];

@@ -151,9 +151,66 @@ class RealStockService:
         except KISStockApiError as exc:
             raise RuntimeError(str(exc)) from exc
 
+        output = self._extract_output(result.raw_response)
+        current_price = float(result.price)
+
+        previous_close: Optional[float] = None
+        change: Optional[float] = None
+        change_rate: Optional[float] = None
+
+        if output is not None:
+            previous_close = self._pick_first_optional_number(
+                output,
+                keys=[
+                    "stck_prdy_clpr",
+                    "prdy_clpr",
+                    "ovrs_nmix_prdy_clpr",
+                    "base",
+                    "base_price",
+                    "prev_close",
+                ],
+            )
+            change = self._pick_first_optional_number(
+                output,
+                keys=[
+                    "prdy_vrss",
+                    "ovrs_nmix_prdy_vrss",
+                    "diff",
+                    "tchg",
+                    "change",
+                    "chg",
+                ],
+            )
+            change_rate = self._pick_first_optional_number(
+                output,
+                keys=["prdy_ctrt", "rate", "fltt_rt", "chg_rt"],
+            )
+
+        if previous_close is None and change is not None:
+            previous_close = current_price - change
+
+        if previous_close is None and change_rate is not None and change_rate != -100:
+            previous_close = current_price / (1 + (change_rate / 100))
+
+        if previous_close is not None and previous_close <= 0:
+            previous_close = None
+
+        if change is None and previous_close is not None:
+            change = current_price - previous_close
+
+        if change_rate is None and previous_close is not None and previous_close > 0:
+            change_rate = ((current_price - previous_close) / previous_close) * 100
+
         response = StockPriceResponse(
             symbol=result.symbol,
             price=result.price,
+            previous_close=round(previous_close, 2) if previous_close is not None else None,
+            change=round(change, 2) if change is not None else None,
+            change_rate=round(change_rate, 2) if change_rate is not None else None,
+            currency=self._infer_price_currency(
+                request_symbol=normalized_symbol,
+                response_symbol=result.symbol,
+            ),
         )
         self._price_cache[normalized_symbol] = (datetime.now(tz=timezone.utc), response)
         return response
@@ -739,6 +796,22 @@ class RealStockService:
             raise ValueError("market must be one of KR, US, HK.")
         return cast(StockMarketCode, normalized)
 
+    @staticmethod
+    def _infer_price_currency(*, request_symbol: str, response_symbol: str) -> StockCurrencyCode:
+        normalized_request = request_symbol.strip().upper()
+        normalized_response = response_symbol.strip().upper()
+
+        if normalized_request.isdigit() and len(normalized_request) == 6:
+            return "KRW"
+
+        if normalized_request.startswith("HKS:"):
+            return "HKD"
+
+        if normalized_response.isdigit() and len(normalized_response) != 6:
+            return "HKD"
+
+        return "USD"
+
     def _build_ranking_item(
         self,
         *,
@@ -811,6 +884,19 @@ class RealStockService:
             if parsed is not None:
                 return parsed
         return default
+
+    @staticmethod
+    def _pick_first_optional_number(
+        data: dict[str, Any],
+        *,
+        keys: list[str],
+    ) -> Optional[float]:
+        for key in keys:
+            value = data.get(key)
+            parsed = RealStockService._to_float(value)
+            if parsed is not None:
+                return parsed
+        return None
 
     @staticmethod
     def _to_float(value: Any) -> Optional[float]:

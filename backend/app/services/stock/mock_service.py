@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Any, cast
+from typing import Any, Optional, cast
 
 from ...schemas import (
     StockMarketCode,
@@ -97,7 +97,43 @@ class MockStockService:
         if price is None:
             raise ValueError(f"Symbol '{symbol}' not found in mock data.")
 
-        return StockPriceResponse(symbol=normalized_symbol, price=price)
+        matched_item: Optional[dict[str, Any]] = None
+        for market_items in MOCK_MARKET_RANKINGS.values():
+            for item in market_items:
+                if str(item["symbol"]).strip().upper() == normalized_symbol:
+                    matched_item = item
+                    break
+            if matched_item is not None:
+                break
+
+        change_rate: Optional[float] = None
+        previous_close: Optional[float] = None
+        change: Optional[float] = None
+
+        if matched_item is not None:
+            change_rate = float(matched_item["change_rate"])
+            if change_rate != -100:
+                previous_close = float(price) / (1 + (change_rate / 100))
+                change = float(price) - previous_close
+
+        currency = self._infer_currency(normalized_symbol=normalized_symbol)
+
+        return StockPriceResponse(
+            symbol=normalized_symbol,
+            price=price,
+            previous_close=round(previous_close, 2) if previous_close is not None else None,
+            change=round(change, 2) if change is not None else None,
+            change_rate=round(change_rate, 2) if change_rate is not None else None,
+            currency=currency,
+        )
+
+    @staticmethod
+    def _infer_currency(*, normalized_symbol: str) -> str:
+        if normalized_symbol.isdigit() and len(normalized_symbol) == 6:
+            return "KRW"
+        if normalized_symbol.isdigit():
+            return "HKD"
+        return "USD"
 
     def get_realtime_ranking(self, market: str) -> StockRankingResponse:
         normalized_market = normalize_market_code(market)

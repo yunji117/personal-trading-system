@@ -811,6 +811,16 @@ a:hover {
   text-align: right;
 }
 
+.favorite-price-cell,
+.favorite-change-cell {
+  text-align: right !important;
+  font-weight: 700;
+}
+
+.favorite-price-error {
+  color: var(--warning);
+}
+
 .stock-name-cell,
 .order-symbol-cell {
   display: flex;
